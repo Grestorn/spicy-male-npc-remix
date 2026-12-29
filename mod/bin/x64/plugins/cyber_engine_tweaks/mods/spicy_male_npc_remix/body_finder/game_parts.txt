@@ -1,0 +1,67 @@
+# The game's own meshes, kept with the mod. A: an archive checked and found empty. M: a mesh in it.
+"Scan Mods -rescanGame" reads the game files again and writes this list anew, for example after an update.
+A	audio_1_general.archive
+A	audio_2_soundbanks.archive
+A	basegame_1_engine.archive
+A	basegame_2_mainmenu.archive
+A	basegame_3_nightcity.archive
+A	basegame_3_nightcity_gi.archive
+A	basegame_3_nightcity_terrain.archive
+A	basegame_4_animation.archive
+M	basegame_4_appearance.archive	616001160438390727	the game's own (circumcised, small)	476	18x15x17
+M	basegame_4_appearance.archive	959870370174026968	the game's own (circumcised, big)	476	18x16x20
+M	basegame_4_appearance.archive	1982484091566755980	the game's own (circumcised, small)	952	19x15x17
+M	basegame_4_appearance.archive	2954947740860147346	the game's own (uncircumcised, big)	940	19x18x22
+M	basegame_4_appearance.archive	9831260256160241316	the game's own (uncircumcised, default)	450	18x15x19
+M	basegame_4_appearance.archive	12371329105022137895	the game's own (uncircumcised, small)	450	18x13x17
+M	basegame_4_appearance.archive	15239166624982120939	the game's own (circumcised, small)	476	18x15x17
+M	basegame_4_appearance.archive	17651581006278567363	the game's own (uncircumcised, default)	450	18x15x17
+A	basegame_4_appearance.archive
+A	basegame_4_gamedata.archive
+A	basegame_5_video.archive
+A	lang_ar_text.archive
+A	lang_cs_text.archive
+A	lang_de_text.archive
+A	lang_en_text.archive
+A	lang_en_voice.archive
+A	lang_es-es_text.archive
+A	lang_es-mx_text.archive
+A	lang_fr_text.archive
+A	lang_hu_text.archive
+A	lang_it_text.archive
+A	lang_ja_text.archive
+A	lang_ko_text.archive
+A	lang_pl_text.archive
+A	lang_pt_text.archive
+A	lang_ru_text.archive
+A	lang_th_text.archive
+A	lang_tr_text.archive
+A	lang_ua_text.archive
+A	lang_zh-cn_text.archive
+A	lang_zh-tw_text.archive
+A	memoryresident_1_general.archive
+A	audio_1_general.archive
+A	ep1_1_nightcity.archive
+A	ep1_1_nightcity_gi.archive
+A	ep1_1_nightcity_terrain.archive
+A	ep1_2_gamedata.archive
+A	lang_ar_text.archive
+A	lang_cs_text.archive
+A	lang_de_text.archive
+A	lang_en_text.archive
+A	lang_en_voice.archive
+A	lang_es-es_text.archive
+A	lang_es-mx_text.archive
+A	lang_fr_text.archive
+A	lang_hu_text.archive
+A	lang_it_text.archive
+A	lang_ja_text.archive
+A	lang_ko_text.archive
+A	lang_pl_text.archive
+A	lang_pt_text.archive
+A	lang_ru_text.archive
+A	lang_th_text.archive
+A	lang_tr_text.archive
+A	lang_ua_text.archive
+A	lang_zh-cn_text.archive
+A	lang_zh-tw_text.archive

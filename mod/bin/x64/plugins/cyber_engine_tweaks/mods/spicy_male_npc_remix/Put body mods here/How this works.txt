@@ -1,0 +1,19 @@
+Close the game and start "Scan Mods.bat" in the folder above. It only makes copies for NPCs, V does not change.
+
+Many body and skin mods replace the same files, so only one of them can be active in the game. This mod can use all of them at the
+same time. That is why "Scan Mods" also searches the staging folder, where Vortex or Mod Organizer 2 keeps every mod, active or not.
+It finds that folder by itself and suggests it. Nothing in there is changed.
+
+Mods that are installed in the game are searched as well. Everything else can go into this folder: downloads of male V bodies and
+skins, as zip, 7z, rar or already extracted.
+
+If a body needs another mod (Adonis needs the UV Framework), that one has to be in one of these places as well.
+Vortex: put files into this folder in the game, not into the copy of this mod in the staging folder. That copy is deleted
+when you update.
+
+Mod Organizer 2: open the folder of this mod there (right-click, "Open in Explorer") and start "Scan Mods.bat" in it. The result is
+saved in the same folder. When you update this mod, choose "Merge". "Replace" deletes your settings and the result.
+
+The game's own meshes (for the genitals) come with this mod and are not read again; only "Scan Mods.bat -rescanGame" looks at them,
+which is meant for development or after a game update.
+The copies contain the work of the mods' authors. They are for this PC only, please do not share them.
