@@ -790,7 +790,7 @@ local function readLastScan()
 			lastScan.program = value
 		elseif key == 'Folder' then
 			lastScan.folders[#lastScan.folders + 1] = value
-		elseif line:match('^  Skipped') or line:match('^  Nothing usable') or line:match('^  Folder is gone') or line:match('^  No pubic hair') then
+		elseif line:match('^  Skipped') or line:match('^  No mod for the game in') or line:match('could not be unpacked completely') or line:match('^  Folder is gone') or line:match('^  No pubic hair') then
 			lastScan.notes[#lastScan.notes + 1] = line:match('^%s*(.*)$')
 		elseif line:match('^      %S') and #lastScan.notes > 0 and lastScan.notes[#lastScan.notes]:match('such as$') then
 			lastScan.notes[#lastScan.notes] = lastScan.notes[#lastScan.notes] .. ' ' .. line:match('^%s*(.*)$')

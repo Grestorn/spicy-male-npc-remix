@@ -664,13 +664,13 @@ class MenuTest(unittest.TestCase):
                 lua, texts = start()
                 self.assertIn("Bodies and skins: 2, penis models: 2", texts)
                 Path("body_finder/last search.txt").write_bytes(
-                    b"Date: 2026-12-29 20:00\r\nProgram: G:\\game\\mod\r\nFolder: G:\\mods\r\n  Nothing usable in a.zip.\r\n  Body: Adonis\r\n"
+                    b"Date: 2026-12-29 20:00\r\nProgram: G:\\game\\mod\r\nFolder: G:\\mods\r\n  No mod for the game in a.zip.\r\n  b.7z could not be unpacked completely. If it is a body mod, extract it.\r\n  Body: Adonis\r\n"
                     b"  Skipped Atlas: it needs another mod that was not found, 2 files are missing, such as\r\n      base\\x.mesh\r\nGenitals: Bag\r\n")
                 lua, texts = start()
-                for text in ("2026-12-29 20:00", "G:\\mods", "Nothing usable in a.zip.",
+                for text in ("2026-12-29 20:00", "G:\\mods", "No mod for the game in a.zip.", "b.7z could not be unpacked completely. If it is a body mod, extract it.",
                              "Skipped Atlas: it needs another mod that was not found, 2 files are missing, such as base\\x.mesh"):
                     self.assertIn(text, texts)
-                self.assertIn("Left out  (2)###leftout", list(lua.eval("headers").values()))
+                self.assertIn("Left out  (3)###leftout", list(lua.eval("headers").values()))
                 lua.execute("press = 'Copy the path' events.onDraw()")
                 self.assertEqual(lua.eval("copied"), "G:\\game\\mod")
             finally:

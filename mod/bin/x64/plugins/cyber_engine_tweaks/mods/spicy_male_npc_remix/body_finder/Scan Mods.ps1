@@ -38,6 +38,7 @@ function Add-Archives([string]$folder, [string]$name) {
 
 try {
     . (Join-Path $PSScriptRoot 'ModFolders.ps1')
+    . (Join-Path $PSScriptRoot 'Unpack.ps1')
     $place = Find-ModFolders $root
     if (-not $place) { throw "The game was not found in $root. Start this from the folder the mod is installed in." }
     $game = $place.Game
@@ -65,6 +66,7 @@ try {
     $lines.Add("Program: $mod")
 
     Write-Host 'Searching for mods...'
+    $sevenZip = Find-SevenZip
     # A mod manager's folder contains this mod as well, maybe with downloads that were put there instead of in the game folder.
     $inside = @(foreach ($folder in $folders) {
         if (Test-Path -LiteralPath $folder) {
@@ -86,13 +88,10 @@ try {
             elseif ('.zip', '.7z', '.rar' -contains $item.Extension -and -not (Test-Path -LiteralPath (Join-Path $folder $item.BaseName))) {
                 $place = Join-Path $temporary ([Guid]::NewGuid().ToString('N'))
                 $null = New-Item -ItemType Directory -Path $place
-                # Windows' own tar opens these formats and refuses paths that lead out of the folder.
-                # Its messages would count as errors and stop the whole search because of one file.
-                $ErrorActionPreference = 'Continue'
-                try { & "$env:SystemRoot\System32\tar.exe" -x -f $item.FullName -C $place --include '*.archive' 2>$null } catch { }
-                $ErrorActionPreference = 'Stop'
-                if (-not (Get-ChildItem -LiteralPath $place -Recurse -File -Filter '*.archive')) {
-                    $log.Invoke("  Nothing usable in $($item.Name). If it is a body mod, extract it here yourself.")
+                if (-not (Expand-Download $item.FullName $place "$env:SystemRoot\System32\tar.exe" $sevenZip)) {
+                    $log.Invoke("  $($item.Name) could not be unpacked completely. If it is a body mod, extract it into a folder here yourself" + $(if ($sevenZip) { '.' } else { ', or install 7-Zip and start again.' }))
+                } elseif (-not (Get-ChildItem -LiteralPath $place -Recurse -File -Filter '*.archive')) {
+                    $log.Invoke("  No mod for the game in $($item.Name).")
                 }
                 Add-Archives $place $item.BaseName
             }

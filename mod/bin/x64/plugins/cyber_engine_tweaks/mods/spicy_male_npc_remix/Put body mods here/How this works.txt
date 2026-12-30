@@ -1,13 +1,17 @@
-Close the game and start "Scan Mods.bat" in the folder above. It only makes copies for NPCs, V does not change.
+With Vortex or Mod Organizer 2 you do not need this folder:
 
-Many body and skin mods replace the same files, so only one of them can be active in the game. This mod can use all of them at the
-same time. That is why "Scan Mods" also searches the staging folder, where Vortex or Mod Organizer 2 keeps every mod, active or not.
-It finds that folder by itself and suggests it. Nothing in there is changed.
+1. Install all the body and skin mods for male V that you like. The more you install, the more variety the NPCs get.
+2. Do not enable them, except for the one body and the one skin that V should have. They replace the same files, so more than one
+   would conflict. This mod does not mind: it uses all of them at the same time, enabled or not.
+3. Close the game and start "Scan Mods.bat" in the folder above. It finds the staging folder, where your mod manager keeps every
+   installed mod, and suggests it. It only makes copies for NPCs. Your mods and V do not change.
 
-Mods that are installed in the game are searched as well. Everything else can go into this folder: downloads of male V bodies and
-skins, as zip, 7z, rar or already extracted.
+Bag of Dicks is the exception: enable it before the scan and keep it enabled. Its skins are added while the game runs.
 
-If a body needs another mod (Adonis needs the UV Framework), that one has to be in one of these places as well.
+Without a mod manager, put your downloads into this folder, as zip, 7z, rar or already extracted, and start "Scan Mods.bat". If a file
+cannot be unpacked, the scan says so. Then extract it into a folder here yourself. Mods that are in the game are searched as well.
+
+If a body needs another mod (Adonis needs the UV Framework), install that one too, or put it here as well.
 Vortex: put files into this folder in the game, not into the copy of this mod in the staging folder. That copy is deleted
 when you update.
 

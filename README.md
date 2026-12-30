@@ -4,7 +4,11 @@ Mix bodies and skins from your mods, clothes optional.
 
 Cyberpunk 2077 mod that changes how male NPCs look: clothes, skin, bodies and subtle shape.
 
-It needs CET, redscript and Codeware. It contains no bodies: everyone uses the ones from their own downloads.
+Body and skin mods replace the same game files. You can install as many as you like in your mod manager, but only one body and one skin
+can be enabled, or they conflict. This mod uses them all at the same time: it finds every one that is installed, enabled or not, and
+makes copies for NPCs. The more of them are installed, the more variety there is. V does not change.
+
+It needs CET, redscript and Codeware. It contains no bodies: everyone uses the ones from their own mods.
 
 ## Project
 
@@ -12,7 +16,7 @@ It needs CET, redscript and Codeware. It contains no bodies: everyone uses the o
   - `r6/scripts/spicy_male_npc_remix`: changes the men while the game builds them. `Bodies.reds` holds the bodies and skins to choose
     from, `BodyTweaks.reds` the changes, `Bridge.reds` the link to the menu.
   - `bin/x64/plugins/cyber_engine_tweaks/mods/spicy_male_npc_remix`: menu and hotkeys (`init.lua`), `CHANGELOG.md`, and `body_finder`,
-    which finds bodies and skins in the user's downloads.
+    which finds bodies and skins in the user's mods.
 - `tests`: checks that run without the game.
 - `tools/package.py`: builds `dist/SpicyMaleNpcRemix.zip` for Vortex.
 - `docs`: how things work and why, the text of the mod page (`mod-page.txt`), and the results of early experiments in `docs/experiments`.
@@ -22,20 +26,24 @@ It needs CET, redscript and Codeware. It contains no bodies: everyone uses the o
 1. Drag `dist\SpicyMaleNpcRemix.zip` into Vortex, install, enable and deploy it with the game closed. The name never changes, so
    for an update choose to replace the installed mod. Settings, found bodies and folders stay, they are only in the game folder.
    Version and changes are in `CHANGELOG.md` inside the mod, the menu shows the version.
-2. Close the game and start `Scan Mods.bat` in `bin\x64\plugins\cyber_engine_tweaks\mods\spicy_male_npc_remix`. It suggests the
-   staging folder of Vortex or Mod Organizer 2; press Enter or type another one. Many body and skin mods replace the same files, so only one
-   can be active in the game, but this mod can use all of them at the same time, active or not. Mods installed in the game are searched too. Other downloads go into `Put body mods here` beside it (zip, 7z, rar or extracted). With Mod Organizer 2,
+2. Install the body and skin mods you like in the mod manager too, but do not enable them, except for the body and the skin V should have.
+   Only downloading them is not enough. The exception is Bag of Dicks: enable it before the scan and keep it enabled, because ArchiveXL
+   adds its skins while the game runs.
+3. Close the game and start `Scan Mods.bat` in `bin\x64\plugins\cyber_engine_tweaks\mods\spicy_male_npc_remix`. It suggests the
+   staging folder of Vortex or Mod Organizer 2; press Enter or type another one. Mods in the game folder are
+   searched too. Without a mod manager, downloads go into `Put body mods here` beside it (zip, 7z, rar or extracted). What Windows cannot
+   unpack itself is unpacked with 7-Zip or the copy of it in Vortex, if there is one. With Mod Organizer 2,
    start it in the folder where that keeps this mod, and choose "Merge" when updating: "Replace" deletes the settings and the result.
    The menu's tab "Scan" shows what was searched and left out. The game's own meshes are
    shipped with the mod as `game_parts.txt` and are not scanned again; only `Scan Mods.bat -rescanGame` re-reads them (for
    development or after a game update). Meshes found in your mods are written to `mod_parts.txt` with each run.
    **The result, `archive\pc\mod\male_npc_bodies.archive`, contains the authors' work. Do not share it.**
-3. The CET overlay has a window "Spicy Male NPC Remix". The tabs "Average men" and "Big men" list what was found, grouped by body.
+4. The CET overlay (CET asks for its key at the first start) has a window "Spicy Male NPC Remix". The tabs "Average men" and "Big men" list what was found, grouped by body.
    Several entries mean a random mix. Without any, the game's own body is active. The number on the right says how many men got an entry
    since the last load.
    Men who already exist keep their body until you press "Apply to men nearby" or reload a save. The button lights up when that is needed.
    Choices are kept in `settings.txt`.
-4. While the game runs, `report.txt` and `history.txt` are written to
+5. While the game runs, `report.txt` and `history.txt` are written to
    `bin\x64\plugins\cyber_engine_tweaks\mods\spicy_male_npc_remix` in the game folder.
 
 - Clothing can be hidden: topless, everything except boxer shorts, or completely. Big men can undress too, but keep their own body.
