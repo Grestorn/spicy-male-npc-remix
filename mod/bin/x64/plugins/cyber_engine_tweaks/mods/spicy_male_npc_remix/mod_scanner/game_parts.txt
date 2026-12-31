@@ -1,5 +1,5 @@
 # The game's own meshes, kept with the mod. A: an archive checked and found empty. M: a mesh in it.
-"Scan Mods -rescanGame" reads the game files again and writes this list anew, for example after an update.
+# Made with tools/update_game_parts.py.
 A	audio_1_general.archive
 A	audio_2_soundbanks.archive
 A	basegame_1_engine.archive

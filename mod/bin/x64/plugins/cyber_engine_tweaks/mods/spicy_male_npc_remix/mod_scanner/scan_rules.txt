@@ -1,0 +1,85 @@
+# What the scanner knows about other mods. Each line: a keyword and its values, separated by tabs. Read by scanner/ (class Rules).
+# A new mod or another limit only needs a change here, not a new version of the scanner.
+# The number goes up when the scanner has to learn a new keyword. An older scanner then says that it is too old.
+format	1
+
+# How names of downloads become names for the menu: first these replacements (pattern, replacement) ...
+download name	^(.+?)[\s_-]+\d{3,6}([\s_-].*)?$	$1
+download name	^\d+[_.\s]+	
+# ... then underscores become spaces, and then these.
+mod name	(?i)^KS- 	
+
+# The body textures that skins replace, and textures of a framework with the same layout: pattern, the game's path.
+skin texture	^base\\characters\\common\\(player_)?base_bodies\\(player_)?man_(average|big)\\textures\\t0_[^\\]*_[dn]\d\d(_naked)?\.xbm$
+same texture	^base\\4k\\common\\body\\ma\\textures\\([dn]03(?:_naked)?\.xbm)$	base\characters\common\base_bodies\man_average\textures\t0_000_ma__c_base_$1
+
+# What {body} stands for in the paths of pants. The first one is the usual body.
+body	base_body
+body	adonis
+body	gymfiend
+body	atlas
+
+# Pants supported by name: pattern of the path with the type in brackets, beginning of the id in the settings, name of the mod.
+pants	\\pkd_l1_\d+_undies_([a-z]+)\\	undies_	Undies
+
+# Penis models of other mods are recognised by their shape and by a word in their joints or in the whole file.
+joint word	penis
+joint word	genital
+file word	penis
+file word	dick
+# Words of models for women. They do not count if the last word is there as well.
+woman word	pwa_
+woman word	female_penis
+man word	pma_
+
+# Penis models that nothing in their files tells, by path: name, and the skins closest to the six plain tones from pale to dark.
+# Only the models made for a man with the game's body.
+model	base\busyvampire\morning_n_night_core\morning_n_night_main\meshes\morning_n_night_shape_01_m_base_body.mesh	Morning and Night / shape 1	color_1,color_4,color_5,color_10,color_15,color_23
+model	base\busyvampire\morning_n_night_core\morning_n_night_main\meshes\morning_n_night_shape_02_m_base_body.mesh	Morning and Night / shape 2	color_1,color_4,color_5,color_10,color_15,color_23
+model	base\busyvampire\morning_n_night_core\morning_n_night_main\meshes\morning_n_night_shape_03_m_base_body.mesh	Morning and Night / shape 3	color_1,color_4,color_5,color_10,color_15,color_23
+model	base\busyvampire\morning_n_night_core\morning_n_night_main\meshes\morning_n_night_shape_04_m_base_body.mesh	Morning and Night / shape 4	color_1,color_4,color_5,color_10,color_15,color_23
+model	base\busyvampire\morning_n_night_core\morning_n_night_main\meshes\morning_n_night_shape_05_m_base_body.mesh	Morning and Night / shape 5	color_1,color_4,color_5,color_10,color_15,color_23
+model	base\busyvampire\morning_n_night_core\morning_n_night_main\meshes\morning_n_night_shape_06_m_base_body.mesh	Morning and Night / shape 6	color_1,color_4,color_5,color_10,color_15,color_23
+model	base\busyvampire\morning_n_night_core\morning_n_night_main\meshes\morning_n_night_shape_07_m_base_body.mesh	Morning and Night / shape 7	color_1,color_4,color_5,color_10,color_15,color_23
+model	base\busyvampire\morning_n_night_core\morning_n_night_main\meshes\morning_n_night_shape_08_m_base_body.mesh	Morning and Night / shape 8	color_1,color_4,color_5,color_10,color_15,color_23
+model	base\busyvampire\morning_n_night_core\morning_n_night_main\meshes\morning_n_night_shape_09_m_base_body.mesh	Morning and Night / shape 9	color_1,color_4,color_5,color_10,color_15,color_23
+model	base\busyvampire\morning_n_night_core\morning_n_night_main\meshes\morning_n_night_shape_10_m_base_body.mesh	Morning and Night / shape 10	color_1,color_4,color_5,color_10,color_15,color_23
+model	base\busyvampire\naughty_wishes_core\naughty_wishes_main\meshes\naughty_wishes_soft_m_base_body.mesh	Naughty Wishes / soft	01,03,03,04,06,07
+model	base\busyvampire\naughty_wishes_core\naughty_wishes_main\meshes\naughty_wishes_half_erect_m_base_body.mesh	Naughty Wishes / half erect	01,03,03,04,06,07
+model	base\busyvampire\naughty_wishes_core\naughty_wishes_main\meshes\naughty_wishes_straight_m_base_body.mesh	Naughty Wishes / straight	01,03,03,04,06,07
+model	base\busyvampire\naughty_wishes_core\naughty_wishes_main\meshes\naughty_wishes_erect_m_base_body.mesh	Naughty Wishes / erect	01,03,03,04,06,07
+model	base\busyvampire\naughty_wishes_core\naughty_wishes_main\meshes\naughty_wishes_erect_left_m_base_body.mesh	Naughty Wishes / erect, left	01,03,03,04,06,07
+model	base\busyvampire\naughty_wishes_core\naughty_wishes_main\meshes\naughty_wishes_erect_right_m_base_body.mesh	Naughty Wishes / erect, right	01,03,03,04,06,07
+model	base\busyvampire\naughty_wishes_core\naughty_wishes_main\meshes\smaller\naughty_wishes_soft_m_base_body.mesh	Naughty Wishes / soft, smaller	01,03,03,04,06,07
+model	base\busyvampire\naughty_wishes_core\naughty_wishes_main\meshes\smaller\naughty_wishes_half_erect_m_base_body.mesh	Naughty Wishes / half erect, smaller	01,03,03,04,06,07
+model	base\busyvampire\naughty_wishes_core\naughty_wishes_main\meshes\smaller\naughty_wishes_straight_m_base_body.mesh	Naughty Wishes / straight, smaller	01,03,03,04,06,07
+model	base\busyvampire\naughty_wishes_core\naughty_wishes_main\meshes\smaller\naughty_wishes_erect_m_base_body.mesh	Naughty Wishes / erect, smaller	01,03,03,04,06,07
+model	base\busyvampire\naughty_wishes_core\naughty_wishes_main\meshes\smaller\naughty_wishes_erect_left_m_base_body.mesh	Naughty Wishes / erect, left, smaller	01,03,03,04,06,07
+model	base\busyvampire\naughty_wishes_core\naughty_wishes_main\meshes\smaller\naughty_wishes_erect_right_m_base_body.mesh	Naughty Wishes / erect, right, smaller	01,03,03,04,06,07
+# Rubber, the same colour for everyone. Its piercing is a mesh of its own and would hang in the air.
+model	yusei\cocksheath\i1_cocksheath.mesh	Rubber Cocksheath	black,black,black,black,black,black
+
+# Mods used directly if they are installed, because ArchiveXL joins their skins to their models in the game: name, a file beside the
+# archive, the mesh with the skins, and what the variants in one model are called.
+installed mod	Bag of Dicks	dp77_bagofdicks.xl	dp77\x_dicks\textures\00_materials_penis_m.mesh	uncircumcised|circumcised|steep, uncircumcised|steep, circumcised
+# Its models: name of the mod, size, path, and the name our copy gets, by which copies in other mods are recognised.
+installed model	Bag of Dicks	regular	dp77\x_dicks\meshes\i1_penis_regular_pma.mesh	bf13edcb7d1ecc09
+installed model	Bag of Dicks	large	dp77\x_dicks\meshes\i1_penis_large_pma.mesh	c2317773364de735
+installed model	Bag of Dicks	extra large	dp77\x_dicks\meshes\i1_penis_extra_large_pma.mesh	ae4a5d8aaca1393d
+
+# Limits, lengths in metres unless noted.
+# A penis model: at most this many pieces, at least this many points, no longer in any direction, and at this height above the ground.
+limit	penis pieces	4
+limit	penis points	400
+limit	penis size	0.3
+limit	penis lowest top	0.5
+limit	penis highest base	1.5
+# Models for women sit 7 cm higher.
+limit	penis highest base in mods	0.895
+# How far the base may be off the skin of a big man. Beyond that a gap would show.
+limit	big men gap	0.007
+# A mod with more files than this is no skin.
+limit	skin files	1000
+# Pants that sink deeper into the usual body are not made for a man; from the second value on the menu says so. In millimetres.
+limit	pants too deep	15
+limit	pants noticeable	2

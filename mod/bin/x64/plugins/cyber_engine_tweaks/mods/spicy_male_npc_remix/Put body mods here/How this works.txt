@@ -3,21 +3,20 @@ With Vortex or Mod Organizer 2 you do not need this folder:
 1. Install all the body and skin mods for male V that you like. The more you install, the more variety the NPCs get.
 2. Do not enable them, except for the one body and the one skin that V should have. They replace the same files, so more than one
    would conflict. This mod does not mind: it uses all of them at the same time, enabled or not.
-3. Close the game and start "Scan Mods.bat" in the folder above. It finds the staging folder, where your mod manager keeps every
-   installed mod, and suggests it. It only makes copies for NPCs. Your mods and V do not change.
+3. Start the game, open the window "Spicy Male NPC Remix" in the Cyber Engine Tweaks overlay and press "Scan now".
+   It finds the folder where your mod manager keeps every installed mod. The scan only makes copies for NPCs. Your
+   mods and V do not change.
+4. Restart the game when the scan is done.
+
+Pants and underwear for V work the same way, for example "Undies" by PinkyDude with its refits for Adonis and Gymfiend.
 
 Bag of Dicks is the exception: enable it before the scan and keep it enabled. Its skins are added while the game runs.
 
-Without a mod manager, put your downloads into this folder, as zip, 7z, rar or already extracted, and start "Scan Mods.bat". If a file
-cannot be unpacked, the scan says so. Then extract it into a folder here yourself. Mods that are in the game are searched as well.
+Without a mod manager, extract your downloads into this folder, each into a folder of its own, and scan. Files such as zip, 7z and
+rar are not opened. Mods that are in the game are searched as well.
 
 If a body needs another mod (Adonis needs the UV Framework), install that one too, or put it here as well.
 Vortex: put files into this folder in the game, not into the copy of this mod in the staging folder. That copy is deleted
 when you update.
 
-Mod Organizer 2: open the folder of this mod there (right-click, "Open in Explorer") and start "Scan Mods.bat" in it. The result is
-saved in the same folder. When you update this mod, choose "Merge". "Replace" deletes your settings and the result.
-
-The game's own meshes (for the genitals) come with this mod and are not read again; only "Scan Mods.bat -rescanGame" looks at them,
-which is meant for development or after a game update.
 The copies contain the work of the mods' authors. They are for this PC only, please do not share them.

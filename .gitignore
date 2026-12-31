@@ -5,4 +5,5 @@ dist/
 resources/
 logs/
 bodies.txt
+bodies.next.txt
 mod_parts.txt

@@ -68,9 +68,13 @@ class RedscriptLintTest(unittest.TestCase):
     def test_every_generated_part_gets_a_dependency(self):
         """Parts added for genitals must be registered, like every other part."""
         text = REDS_DIR.joinpath("BodyTweaks.reds").read_text(encoding="utf-8")
-        self.assertIn('AddPart(body, source.m_path', text)
+        self.assertIn('AddPart(body, shownPath', text)
         self.assertIn('n"_mnbt_gens"', text)
         self.assertIn('AddDependency(part, dependencies)', text)
+        # The jiggle test wires the mesh to its small skeleton by name, as the game does.
+        self.assertIn('skin.bindName = dangleName', text)
+        self.assertIn('genitals.skinning = skin', text)
+        self.assertIn('source.m_dangleToken.IsLoaded()', text)
 
 
 if __name__ == "__main__":

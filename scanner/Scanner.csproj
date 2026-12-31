@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A native DLL for RED4ext. Users need no .NET runtime. Build and pack it with tools/build.py. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <OutputType>Library</OutputType>
+    <AssemblyName>SpicyMaleNpcScanner</AssemblyName>
+    <Version>1.0.0</Version>
+    <PublishAot>true</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- The same source gives the same DLL, on every computer and in every folder. -->
+    <Deterministic>true</Deterministic>
+    <!-- A file for debuggers would contain the paths of this computer, and the DLL a number made from it. -->
+    <DebugType>none</DebugType>
+    <NativeDebugSymbols>false</NativeDebugSymbols>
+    <PathMap>$(MSBuildProjectDirectory)=/scanner</PathMap>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Plugin.cs;Worker.cs;ModFolders.cs;Mods.cs;BodyFinder.cs;Shrinker.cs" />
+    <LinkerArg Include="/Brepro" />
+  </ItemGroup>
+</Project>

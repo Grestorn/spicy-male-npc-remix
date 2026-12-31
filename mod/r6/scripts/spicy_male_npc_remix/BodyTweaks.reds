@@ -1,6 +1,6 @@
 module SpicyMaleNpcRemix
 
-// Men get bodies and skins that were made for V. "Scan Mods" copies them from the user's mods to paths of their own and
+// Men get bodies and skins that were made for V. The scan copies them from the user's mods to paths of their own and
 // writes bodies.txt, which the CET part passes on. Only the NPC being assembled is changed, in memory.
 
 // Lives as long as the game runs, so the mode survives loading a save.
@@ -16,17 +16,28 @@ public class BodyTweaksService extends ScriptableService {
   // A man can have his body in two pieces, but is counted once.
   private let m_isCounted: Bool;
   private let m_isStarted: Bool;
-  // 0 unchanged, 1 topless, 2 only boxer shorts, 3 naked.
-  private let m_clothing: Int32;
-  private let m_shorts: ref<ResourceToken>;
-  private let m_bigShorts: ref<ResourceToken>;
-  // The game has male genitals for V, but never uses them on NPCs. "Scan Mods" copies every usable mesh it can find.
+  // How many of 100 men are topless, topless with trousers or shorts from the menu's list, and naked. The rest is not altered.
+  private let m_topless: Int32;
+  private let m_sexy: Int32;
+  private let m_naked: Int32;
+  // The trousers and shorts the user allows, one entry per colour.
+  private let m_garments: array<ref<Garment>>;
+  private let m_garmentFits: array<ref<GarmentFit>>;
+  // Every garment file asked for so far. They stay loaded, so that changing the choice does not make men wait.
+  private let m_garmentPaths: array<ResRef>;
+  private let m_garmentTokens: array<ref<ResourceToken>>;
+  private let m_isBarefoot: Bool;
+  private let m_garmentsAdded: Int32;
+  // The game has male genitals for V, but never uses them on NPCs. The scan copies every usable mesh it can find.
   // All meshes found; the user marks each one as erect or as flaccid, or leaves it out. Mode: 0 none, 1 mixed, 2 erect, 3 flaccid.
   private let m_genitals: array<ref<GenitalSource>>;
   private let m_genitalMode: Int32 = 1;
   private let m_genitalsAdded: Int32;
   private let m_genitalsErect: Int32;
   private let m_genitalsFlaccid: Int32;
+  // Test of the jiggle: only models that have the game's own penis joints can hang on its small skeleton.
+  private let m_jiggle: Bool;
+  private let m_dangleAdded: Int32;
   // Pubic hair is a mesh of its own, whose skins are named after shape and colour. Mode: 0 none, 1 some men, 2 all men.
   // Men with a body marked as hairy have it in every mode.
   private let m_pubicFits: array<ref<PubicFit>>;
@@ -39,10 +50,23 @@ public class BodyTweaksService extends ScriptableService {
   private let m_shownCount: Int32;
   // Names of looks the user wants left alone.
   private let m_excluded: array<CName>;
-  // 0 is the game's own distance. At 40 the switch can no longer be seen.
-  private let m_range: Int32 = 40;
+  // 0 is the game's own distance. Kept by Codeware between game starts, because it is needed before the menu can send it.
+  private persistent let m_range: Int32 = 30;
+  // The distance in the table while the game started, and whether it was there in time.
+  private let m_rangeInUse: Int32;
+  private let m_wasInTime: Bool;
   private let m_rangeApplied: Bool;
   private let m_distances: ref<ResourceToken>;
+  // The game's own values, two for each of its four presets.
+  private let m_ownDistances: array<Float>;
+  // The latest times a man changed between the simple figure and his real look.
+  private let m_switches: array<String>;
+  // The outfits the user saved, one per look, and what everyone built lately got.
+  private let m_kept: array<ref<Outfit>>;
+  private let m_built: array<ref<Outfit>>;
+  // Only while locked: what the man being handled gets, and the outfit saved for his look, or null.
+  private let m_outfit: ref<Outfit>;
+  private let m_saved: ref<Outfit>;
   private let m_garmentData: Int32;
   private let m_garmentDataForBody: Int32;
   // The game's own body, for the skins it has.
@@ -107,14 +131,6 @@ public class BodyTweaksService extends ScriptableService {
   private static func IsBigBody(part: ref<entSkinnedMeshComponent>) -> Bool {
     let path: ResRef = ResourceAsyncRef.GetPath(part.mesh);
     return Equals(path, BodyTweaksService.Big()) || Equals(path, BodyTweaksService.BigBoxer());
-  }
-
-  private static func BigShorts() -> ResRef {
-    return r"base\\characters\\garment\\citizen_casual\\legs\\l1_008_shorts__long\\l1_008_mb_shorts__long_boxer.mesh";
-  }
-
-  private static func Shorts() -> ResRef {
-    return r"base\\characters\\garment\\citizen_casual\\legs\\l1_049_shorts__boxers\\l1_049_ma_shorts__boxers.mesh";
   }
 
   public static func Get() -> ref<BodyTweaksService> {
@@ -193,21 +209,237 @@ public class BodyTweaksService extends ScriptableService {
     this.m_changedCount += 1;
   }
 
-  public func SetClothing(clothing: Int32) -> Void {
-    this.m_clothing = Clamp(clothing, 0, 3);
+  public func SetShares(topless: Int32, sexy: Int32, naked: Int32) -> Void {
+    this.m_topless = Clamp(topless, 0, 100);
+    this.m_sexy = Clamp(sexy, 0, 100 - this.m_topless);
+    this.m_naked = Clamp(naked, 0, 100 - this.m_topless - this.m_sexy);
+    if this.m_sexy > 0 {
+      for garment in this.m_garments { this.GarmentToken(garment.m_path); }
+      for fit in this.m_garmentFits { this.GarmentToken(fit.m_fitted); }
+    } else if this.m_naked > 0 {
+      // Big men who would be naked get pants if no model fits them.
+      for garment in this.m_garments { if garment.m_isBig { this.GarmentToken(garment.m_path); } }
+    }
+    for outfit in this.m_kept { if IsDefined(outfit.m_garment) { this.IsGarmentLoaded(outfit.m_garment); } }
     this.ForgetReasons();
   }
-  public func Clothing() -> Int32 { return this.m_clothing; }
+
+  // Saved outfits. The menu sends them all again after each change, before SetPubicMode and SetShares, which load the files.
+  public func ClearOutfits() -> Void {
+    ArrayClear(this.m_kept);
+    for body in this.m_bodies { if body.m_isKept { body.Keep(false); } }
+    this.ForgetReasons();
+  }
+  public func KeepOutfit(look: CName, clothing: Int32, body: String, model: String, part: Int32, shape: String, isBarefoot: Bool) -> Void {
+    let outfit: ref<Outfit> = new Outfit();
+    outfit.m_look = look;
+    outfit.m_clothing = Clamp(clothing, 0, 3);
+    outfit.m_body = body;
+    outfit.m_model = model;
+    outfit.m_part = part;
+    outfit.m_shape = shape;
+    outfit.m_isBarefoot = isBarefoot;
+    ArrayPush(this.m_kept, outfit);
+    let entry: ref<NewBody> = this.BodyNamed(body);
+    if IsDefined(entry) { entry.Keep(true); }
+    let source: ref<GenitalSource> = this.ModelOf(outfit);
+    if IsDefined(source) { this.LoadGenital(source); }
+  }
+  // Belongs to the outfit sent last. Without the file, for example after a mod was removed, he gets pants at random.
+  public func KeepGarment(path: String, colour: String, mask: Int32, hides: Int32, isBig: Bool, open: Bool) -> Void {
+    if ArraySize(this.m_kept) == 0 || !GameInstance.GetResourceDepot().ResourceExists(ResRef.FromString(path)) { return; }
+    let outfit: ref<Outfit> = ArrayLast(this.m_kept);
+    outfit.m_garment = BodyTweaksService.NewGarment(0, path, colour, mask, hides, isBig, open);
+  }
+
+  private func SavedFor(look: CName) -> ref<Outfit> {
+    for outfit in this.m_kept { if Equals(outfit.m_look, look) { return outfit; } }
+    return null;
+  }
+  private func BodyNamed(name: String) -> ref<NewBody> {
+    for body in this.m_bodies { if Equals(body.m_name, name) { return body; } }
+    return null;
+  }
+  // Null if he has none, or if the last scan did not find it any more.
+  private func ModelOf(outfit: ref<Outfit>) -> ref<GenitalSource> {
+    for source in this.m_genitals { if Equals(source.m_file, outfit.m_model) && source.m_part == outfit.m_part { return source; } }
+    return null;
+  }
+
+  // What this man got when he was built, in the order of KeepOutfit and KeepGarment, for the menu to save. Empty if nothing is known.
+  public func OutfitOf(target: ref<GameObject>, look: CName) -> array<String> {
+    let out: array<String>;
+    let puppet: ref<NPCPuppet> = target as NPCPuppet;
+    if !IsDefined(puppet) { return out; }
+    let outfit: ref<Outfit> = this.BuiltFor(BodyTweaksService.HashOf(puppet.GetEntityID()), look);
+    if !IsDefined(outfit) { return out; }
+    out = [s"\(outfit.m_clothing)", outfit.m_body, outfit.m_model, s"\(outfit.m_part)", outfit.m_shape, outfit.m_isBarefoot ? "1" : "0"];
+    let garment: ref<Garment> = outfit.m_garment;
+    if IsDefined(garment) {
+      ArrayPush(out, ResRef.ToString(garment.m_path));
+      ArrayPush(out, NameToString(garment.m_colour));
+      ArrayPush(out, garment.m_mask == 18446744073709551615ul ? "0" : s"\(garment.m_mask)");
+      ArrayPush(out, s"\(garment.m_hides)");
+      ArrayPush(out, garment.m_isBig ? "1" : "0");
+      ArrayPush(out, garment.m_open ? "1" : "0");
+    }
+    return out;
+  }
+
+  // The newest one first: he can have been built again with other settings.
+  private func BuiltFor(id: Uint64, look: CName) -> ref<Outfit> {
+    let i: Int32 = ArraySize(this.m_built) - 1;
+    while i >= 0 {
+      if this.m_built[i].m_id == id && Equals(this.m_built[i].m_look, look) { return this.m_built[i]; }
+      i -= 1;
+    }
+    return null;
+  }
+  private func Remember(outfit: ref<Outfit>) -> Void {
+    if ArraySize(this.m_built) >= 2000 {
+      let newest: array<ref<Outfit>>;
+      let i: Int32 = 1000;
+      while i < ArraySize(this.m_built) { ArrayPush(newest, this.m_built[i]); i += 1; }
+      this.m_built = newest;
+    }
+    ArrayPush(this.m_built, outfit);
+  }
+
+  // Only for the report: how far away men are when they change between the simple figure and their real look.
+  public func NoteStatus(puppet: ref<NPCPuppet>, status: entAppearanceStatus) -> Void {
+    let player: ref<GameObject> = GetPlayer(puppet.GetGame());
+    if !IsDefined(player) { return; }
+    let id: Uint64 = BodyTweaksService.HashOf(puppet.GetEntityID());
+    let look: CName = puppet.GetCurrentAppearanceName();
+    let metres: Int32 = RoundF(Vector4.Distance(player.GetWorldPosition(), puppet.GetWorldPosition()));
+    let now: Float = EngineTime.ToFloat(GameInstance.GetEngineTime(puppet.GetGame()));
+    RWLock.Acquire(this.m_lock);
+    let outfit: ref<Outfit> = this.BuiltFor(id, look);
+    if IsDefined(outfit) && outfit.m_clothing > 0 {
+      let text: String = "";
+      if Equals(status, entAppearanceStatus.Proxy) {
+        if outfit.m_wasShown { text = s"back to the simple figure at \(metres) m"; }
+        outfit.m_proxySince = now;
+      }
+      if Equals(status, entAppearanceStatus.Appearance) {
+        text = (outfit.m_wasShown ? "real look again" : "real look for the first time") + s" at \(metres) m";
+        if outfit.m_proxySince > 0.0 { text += s", \(RoundF(now - outfit.m_proxySince)) s after the simple figure"; }
+        outfit.m_wasShown = true;
+      }
+      if NotEquals(text, "") {
+        if ArraySize(this.m_switches) >= 60 { ArrayErase(this.m_switches, 0); }
+        ArrayPush(this.m_switches, text + ": " + NameToString(look));
+      }
+    }
+    RWLock.Release(this.m_lock);
+  }
+
+  // A saved outfit comes before the sliders.
+  private func ShareOf(seed: Uint64) -> Int32 { return IsDefined(this.m_saved) ? this.m_saved.m_clothing : this.ClothingFor(seed); }
+
+  // 0 not altered, 1 topless, 2 topless with other trousers, 3 naked. When a share changes a little, only few men change.
+  private func ClothingFor(seed: Uint64) -> Int32 {
+    let place: Int32 = BodyTweaksService.Draw(seed, 374761393ul, 100);
+    if place < this.m_topless { return 1; }
+    if place < this.m_topless + this.m_sexy { return 2; }
+    if place < this.m_topless + this.m_sexy + this.m_naked { return 3; }
+    return 0;
+  }
+  // The menu sends all garments again after each change, SetShares last.
+  public func ClearGarments() -> Void {
+    ArrayClear(this.m_garments);
+    ArrayClear(this.m_garmentFits);
+  }
+  // category: men get a category first and then one of its colours. mask: the parts of the mesh to show, 0 for all.
+  // hides: the parts of the body that are completely inside, as bits. open: the fly is open, so he also gets a penis.
+  public func AddGarment(category: Int32, path: String, colour: String, mask: Int32, hides: Int32, isBig: Bool, open: Bool) -> Void {
+    ArrayPush(this.m_garments, BodyTweaksService.NewGarment(category, path, colour, mask, hides, isBig, open));
+  }
+  private static func NewGarment(category: Int32, path: String, colour: String, mask: Int32, hides: Int32, isBig: Bool, open: Bool) -> ref<Garment> {
+    let garment: ref<Garment> = new Garment();
+    garment.m_category = category;
+    garment.m_path = ResRef.FromString(path);
+    garment.m_colour = StringToName(colour);
+    garment.m_mask = mask > 0 ? Cast<Uint64>(mask) : 18446744073709551615ul;
+    garment.m_hides = hides;
+    garment.m_isBig = isBig;
+    garment.m_open = open;
+    return garment;
+  }
+  // path: as given to AddGarment. fitted: the version of it for men with this body.
+  public func AddGarmentFit(path: String, body: String, fitted: String) -> Void {
+    let fit: ref<GarmentFit> = new GarmentFit();
+    fit.m_path = ResRef.FromString(path);
+    fit.m_body = ResRef.FromString(body);
+    fit.m_fitted = ResRef.FromString(fitted);
+    ArrayPush(this.m_garmentFits, fit);
+  }
+  public func SetBarefoot(on: Bool) -> Void { this.m_isBarefoot = on; }
+
+  private func GarmentToken(path: ResRef) -> ref<ResourceToken> {
+    let index: Int32 = ArrayFindFirst(this.m_garmentPaths, path);
+    if index >= 0 { return this.m_garmentTokens[index]; }
+    let token: ref<ResourceToken> = GameInstance.GetResourceDepot().LoadResource(path);
+    ArrayPush(this.m_garmentPaths, path);
+    ArrayPush(this.m_garmentTokens, token);
+    return token;
+  }
+
+  // All versions, because his body is not certain until he is undressed.
+  private func IsGarmentLoaded(garment: ref<Garment>) -> Bool {
+    if !this.GarmentToken(garment.m_path).IsLoaded() { return false; }
+    for fit in this.m_garmentFits {
+      if Equals(fit.m_path, garment.m_path) && !this.GarmentToken(fit.m_fitted).IsLoaded() { return false; }
+    }
+    return true;
+  }
+
+  private func FittedGarment(garment: ref<Garment>, body: ref<entSkinnedMeshComponent>, seed: Uint64) -> ResRef {
+    if garment.m_isBig || ArraySize(this.m_garmentFits) == 0 { return garment.m_path; }
+    let entry: ref<NewBody>;
+    let shape: ResRef = this.BodyToCome(body, false, seed, entry);
+    for fit in this.m_garmentFits {
+      if Equals(fit.m_path, garment.m_path) && Equals(fit.m_body, shape) { return fit.m_fitted; }
+    }
+    return garment.m_path;
+  }
+
+  // Null if none of the allowed categories has anything in his size.
+  private func PickGarment(seed: Uint64, isBig: Bool) -> ref<Garment> {
+    if IsDefined(this.m_saved) && IsDefined(this.m_saved.m_garment) { return this.m_saved.m_garment; }
+    let categories: array<Int32>;
+    for garment in this.m_garments {
+      if Equals(garment.m_isBig, isBig) && !ArrayContains(categories, garment.m_category) { ArrayPush(categories, garment.m_category); }
+    }
+    if ArraySize(categories) == 0 { return null; }
+    let category: Int32 = categories[BodyTweaksService.Draw(seed, 2246822519ul, ArraySize(categories))];
+    let colours: array<ref<Garment>>;
+    for garment in this.m_garments {
+      if Equals(garment.m_isBig, isBig) && garment.m_category == category { ArrayPush(colours, garment); }
+    }
+    return colours[BodyTweaksService.Draw(seed, 668265263ul, ArraySize(colours))];
+  }
   // The body finder copied the genitals meshes into our archive and named them here, one call per mesh.
   public func ClearGenitals() -> Void { ArrayClear(this.m_genitals); }
-  public func AddGenital(path: String, vertices: Int32, part: Int32, tone: String, file: String) -> Void {
+  public func AddGenital(path: String, vertices: Int32, part: Int32, tone: String, file: String, dangle: String,
+      big0: String, big1: String, bigDangle0: String, bigDangle1: String) -> Void {
     let source: ref<GenitalSource> = new GenitalSource();
     source.m_path = ResRef.FromString(path);
     source.m_file = file;
     source.m_vertices = vertices;
     source.m_part = part;
     source.m_tone = StringToName(tone);
+    source.m_dangle = dangle;
+    // Empty strings where the scan found no fit for that big body.
+    ArrayPush(source.m_big, big0); ArrayPush(source.m_big, big1);
+    ArrayPush(source.m_bigDangle, bigDangle0); ArrayPush(source.m_bigDangle, bigDangle1);
+    ArrayPush(source.m_bigTokens, null); ArrayPush(source.m_bigTokens, null);
+    ArrayPush(source.m_bigDangleTokens, null); ArrayPush(source.m_bigDangleTokens, null);
     ArrayPush(this.m_genitals, source);
+  }
+  // For models whose skins have other names: one call for each plain tone, in the order of Tones.
+  public func AddGenitalSkin(index: Int32, skin: String) -> Void {
+    if index >= 0 && index < ArraySize(this.m_genitals) { ArrayPush(this.m_genitals[index].m_skins, StringToName(skin)); }
   }
   // The user marks in the menu, for each mesh, whether it is erect or flaccid. A mesh marked for
   // neither is not used at all. Anything the game ships itself is only ever flaccid.
@@ -217,24 +449,110 @@ public class BodyTweaksService extends ScriptableService {
     if Equals(kind, "erect") { source.m_kind = 1; }
     else if Equals(kind, "flaccid") { source.m_kind = 2; }
     else { source.m_kind = 0; }
-    if source.m_kind > 0 && !IsDefined(source.m_token) { source.m_token = GameInstance.GetResourceDepot().LoadResource(source.m_path); }
+    if source.m_kind > 0 { this.LoadGenital(source); }
+  }
+
+  // Starts loading all copies of this model, so that they are there before the first man needs them.
+  private func LoadGenital(source: ref<GenitalSource>) -> Void {
+    this.GenitalReady(source, false, 0);
+    this.DangleReady(source, false, 0);
+    let i: Int32 = 0;
+    while i < ArraySize(source.m_big) {
+      if this.Fits(source, i) {
+        this.GenitalReady(source, true, i);
+        this.DangleReady(source, true, i);
+      }
+      i += 1;
+    }
+  }
+
+  // Did the user tick any model? If not, everyone gets the most detailed one.
+  private func HasMarked() -> Bool {
+    for source in this.m_genitals { if source.m_kind > 0 { return true; } }
+    return false;
+  }
+  // The jiggle test: the small skeleton and graph of V's penis, copied by the scan. Without those files in our
+  // archive (an older scan), turning it on does nothing.
+  public func SetJiggle(on: Bool) -> Void {
+    let depot: ref<ResourceDepot> = GameInstance.GetResourceDepot();
+    this.m_jiggle = on
+      && depot.ResourceExists(ResRef.FromString("mnb\\dangle\\penis_dangles.rig"))
+      && depot.ResourceExists(ResRef.FromString("mnb\\dangle\\penis_dangles.animgraph"));
   }
   // 0 none, 1 mix, 2 erect only, 3 flaccid only.
   // Called after the marks. If there are none, the fallback has to be loaded before the first man needs it.
   public func SetGenitalMode(mode: Int32) -> Void {
     this.m_genitalMode = Clamp(mode, 0, 3);
     if this.m_genitalMode == 0 { return; }
-    for source in this.m_genitals { if source.m_kind > 0 { return; } }
-    let best: ref<GenitalSource> = this.MostDetailed();
-    if IsDefined(best) && !IsDefined(best.m_token) { best.m_token = GameInstance.GetResourceDepot().LoadResource(best.m_path); }
+    if this.HasMarked() { return; }
+    // The most detailed model may not fit big men, then theirs is another one.
+    let best: ref<GenitalSource> = this.MostDetailed(false, 0);
+    if IsDefined(best) { this.LoadGenital(best); }
+    best = this.MostDetailed(true, 0);
+    if IsDefined(best) { this.LoadGenital(best); }
+    best = this.MostDetailed(true, 1);
+    if IsDefined(best) { this.LoadGenital(best); }
   }
 
-  private func MostDetailed() -> ref<GenitalSource> {
+  // The most detailed model, among those that fit if the man is big.
+  private func MostDetailed(isBig: Bool, bigIndex: Int32) -> ref<GenitalSource> {
     let best: ref<GenitalSource>;
     for source in this.m_genitals {
-      if !IsDefined(best) || source.m_vertices > best.m_vertices { best = source; }
+      if !isBig || this.Fits(source, bigIndex) {
+        if !IsDefined(best) || source.m_vertices > best.m_vertices { best = source; }
+      }
     }
     return best;
+  }
+
+  // Did the scan make a copy of this model for a big man with this body (0 ordinary, 1 boxer)?
+  private func Fits(source: ref<GenitalSource>, bigIndex: Int32) -> Bool {
+    return bigIndex >= 0 && bigIndex < ArraySize(source.m_big) && NotEquals(source.m_big[bigIndex], "");
+  }
+
+  // Is there a model that a big man with this body may wear? If not, he must not stand naked. Once the user has ticked
+  // models, the others do not count, see PickGenital.
+  public func HasBigModel(bigIndex: Int32) -> Bool {
+    if IsDefined(this.m_saved) {
+      let saved: ref<GenitalSource> = this.ModelOf(this.m_saved);
+      if IsDefined(saved) && this.Fits(saved, bigIndex) { return true; }
+    }
+    if this.m_genitalMode == 0 { return false; }
+    let hasMarked: Bool = this.HasMarked();
+    for source in this.m_genitals { if this.Fits(source, bigIndex) && (source.m_kind > 0 || !hasMarked) { return true; } }
+    return false;
+  }
+
+  // Load the mesh for this man's body and say whether it is ready.
+  private func GenitalReady(source: ref<GenitalSource>, isBig: Bool, bigIndex: Int32) -> Bool {
+    if !isBig {
+      if !IsDefined(source.m_token) { source.m_token = GameInstance.GetResourceDepot().LoadResource(source.m_path); }
+      return IsDefined(source.m_token) && source.m_token.IsLoaded();
+    }
+    if !IsDefined(source.m_bigTokens[bigIndex]) {
+      source.m_bigTokens[bigIndex] = GameInstance.GetResourceDepot().LoadResource(ResRef.FromString(source.m_big[bigIndex]));
+    }
+    return IsDefined(source.m_bigTokens[bigIndex]) && source.m_bigTokens[bigIndex].IsLoaded();
+  }
+
+  // The mesh for this body, with or without the joints for the jiggle.
+  private func GenitalPath(source: ref<GenitalSource>, isBig: Bool, bigIndex: Int32, jiggle: Bool) -> ResRef {
+    if !isBig { return jiggle ? ResRef.FromString(source.m_dangle) : source.m_path; }
+    return jiggle ? ResRef.FromString(source.m_bigDangle[bigIndex]) : ResRef.FromString(source.m_big[bigIndex]);
+  }
+
+  // The copy that keeps the joints, for the same body as above. Empty paths mean no jiggle is possible.
+  private func DangleReady(source: ref<GenitalSource>, isBig: Bool, bigIndex: Int32) -> Bool {
+    let path: String = isBig ? source.m_bigDangle[bigIndex] : source.m_dangle;
+    if Equals(path, "") { return false; }
+    if !isBig {
+      if !IsDefined(source.m_dangleToken) { source.m_dangleToken = GameInstance.GetResourceDepot().LoadResource(ResRef.FromString(path)); }
+      return IsDefined(source.m_dangleToken) && source.m_dangleToken.IsLoaded();
+    }
+    if !IsDefined(source.m_bigDangleTokens[bigIndex]) {
+      source.m_bigDangleTokens[bigIndex] = GameInstance.GetResourceDepot().LoadResource(ResRef.FromString(path));
+    }
+    return IsDefined(source.m_bigDangleTokens[bigIndex]) && source.m_bigDangleTokens[bigIndex].IsLoaded();
   }
   // The menu sends everything about pubic hair again after each change that matters for it, SetPubicMode last.
   public func ClearPubicHair() -> Void {
@@ -260,18 +578,41 @@ public class BodyTweaksService extends ScriptableService {
     this.m_pubicMode = Clamp(mode, 0, 2);
     ArrayClear(this.m_pubicPaths);
     ArrayClear(this.m_pubicTokens);
-    let penises: array<String> = ["none.mesh"];
-    if this.m_genitalMode > 0 {
-      for source in this.m_genitals {
-        if source.m_kind > 0 && !ArrayContains(penises, source.m_file) { ArrayPush(penises, source.m_file); }
-      }
-      if ArraySize(penises) == 1 && IsDefined(this.MostDetailed()) { ArrayPush(penises, this.MostDetailed().m_file); }
-    }
     for fit in this.m_pubicFits {
       if this.NeedsPubicHair(fit.m_body) {
+        let penises: array<String> = this.PenisFiles(BodyTweaksService.BigIndex(fit.m_body));
         for penis in penises { this.PubicToken(ResRef.FromString(fit.m_start + penis)); }
       }
+      let bigIndex: Int32 = BodyTweaksService.BigIndex(fit.m_body);
+      for outfit in this.m_kept {
+        if NotEquals(outfit.m_shape, "") {
+          let model: ref<GenitalSource> = this.ModelOf(outfit);
+          let hasModel: Bool = IsDefined(model) && (bigIndex < 0 || this.Fits(model, bigIndex));
+          this.PubicToken(ResRef.FromString(fit.m_start + (hasModel ? model.m_file : "none.mesh")));
+        }
+      }
     }
+  }
+
+  // Which of the game's two big bodies this is: 0 the ordinary one, 1 the boxer body, -1 neither.
+  private static func BigIndex(path: ResRef) -> Int32 {
+    if Equals(path, BodyTweaksService.Big()) { return 0; }
+    return Equals(path, BodyTweaksService.BigBoxer()) ? 1 : -1;
+  }
+
+  // The files of all models that men with this body can get. bigIndex: as above.
+  private func PenisFiles(bigIndex: Int32) -> array<String> {
+    let penises: array<String> = ["none.mesh"];
+    if this.m_genitalMode == 0 { return penises; }
+    if !this.HasMarked() {
+      let best: ref<GenitalSource> = this.MostDetailed(bigIndex >= 0, bigIndex);
+      if IsDefined(best) { ArrayPush(penises, best.m_file); }
+      return penises;
+    }
+    for source in this.m_genitals {
+      if source.m_kind > 0 && (bigIndex < 0 || this.Fits(source, bigIndex)) && !ArrayContains(penises, source.m_file) { ArrayPush(penises, source.m_file); }
+    }
+    return penises;
   }
 
   // Can a man with this body mesh have pubic hair? The game's bodies always count: men with special skins keep them.
@@ -280,7 +621,8 @@ public class BodyTweaksService extends ScriptableService {
       if !body.IsSkin() && Equals(body.m_meshes[0].m_path, path) { return body.m_average && (this.m_pubicMode > 0 || body.m_isHairy); }
     }
     if this.m_pubicMode > 0 || this.m_ownIsHairy { return true; }
-    for body in this.m_bodies { if body.IsSkin() && body.m_average && body.m_isHairy { return true; } }
+    let isBig: Bool = BodyTweaksService.BigIndex(path) >= 0;
+    for body in this.m_bodies { if body.IsSkin() && (isBig ? body.m_big : body.m_average) && body.m_isHairy { return true; } }
     return false;
   }
 
@@ -294,29 +636,75 @@ public class BodyTweaksService extends ScriptableService {
   }
 
   public func SetRange(range: Int32) -> Void {
-    this.m_range = range <= 0 ? 0 : Clamp(range, 20, 50);
+    this.m_range = range <= 0 ? 0 : Clamp(range, 20, 75);
     this.m_rangeApplied = false;
     this.ApplyRange();
   }
 
-  // The game reads the table while it runs. It may still be loading when the first men appear.
+  // The game copies the table once, when it creates the world of the main menu (found in its program code, 2026-12-30). So it has to be
+  // changed while the game starts, and another distance only counts after a restart.
+  private cb func OnLoad() {
+    GameInstance.GetCallbackSystem().RegisterCallback(n"Resource/PostLoad", this, n"OnTableRead")
+      .AddTarget(ResourceTarget.Path(r"engine\\systems\\visual_controller_lod_distances.json")).SetLifetime(CallbackLifetime.Forever);
+    this.LoadDistances();
+  }
+
+  private func LoadDistances() -> Void {
+    this.m_distances = GameInstance.GetResourceDepot().LoadResource(r"engine\\systems\\visual_controller_lod_distances.json");
+    this.m_distances.RegisterCallback(this, n"OnDistancesLoaded");
+  }
+
+  // The table is being read from its file, for whoever asked for it.
+  private cb func OnTableRead(event: ref<ResourceEvent>) {
+    let table: ref<entDistanceLODsPresets> = BodyTweaksService.TableIn(event.GetResource() as JsonResource);
+    RWLock.Acquire(this.m_lock);
+    this.ChangeTable(table);
+    RWLock.Release(this.m_lock);
+  }
+
   private func ApplyRange() -> Void {
-    let table: ref<entDistanceLODsPresets> = this.Distances();
-    if this.m_rangeApplied || this.m_range == 0 || !IsDefined(table) { return; }
-    // Only the last two steps grow, so the finest models are not used for longer than before.
+    if !this.m_rangeApplied { this.ChangeTable(this.Distances()); }
+  }
+
+  private func ChangeTable(table: ref<entDistanceLODsPresets>) -> Void {
+    if !IsDefined(table) { return; }
     let i: Int32 = 0;
+    if ArraySize(this.m_ownDistances) == 0 {
+      while i < 4 {
+        ArrayPush(this.m_ownDistances, table.definitions[i].cinematicDistanceLODs[2]);
+        ArrayPush(this.m_ownDistances, table.definitions[i].cinematicDistanceLODs[3]);
+        i += 1;
+      }
+    }
+    // Only the last two steps grow, so the finest models are not used for longer than before.
+    i = 0;
     while i < 4 {
-      table.definitions[i].cinematicDistanceLODs[2] = MaxF(15.0, Cast<Float>(this.m_range) * 0.4);
-      table.definitions[i].cinematicDistanceLODs[3] = Cast<Float>(this.m_range);
+      table.definitions[i].cinematicDistanceLODs[2] = this.m_range == 0 ? this.m_ownDistances[i * 2] : MaxF(15.0, Cast<Float>(this.m_range) * 0.4);
+      table.definitions[i].cinematicDistanceLODs[3] = this.m_range == 0 ? this.m_ownDistances[i * 2 + 1] : Cast<Float>(this.m_range);
       i += 1;
     }
     this.m_rangeApplied = true;
+    if !this.m_isStarted {
+      this.m_rangeInUse = this.m_range;
+      this.m_wasInTime = true;
+    }
+  }
+  // For the menu: whether the game has to be started again. -1 if the table came too late.
+  public func RangeInUse() -> Int32 { return this.m_wasInTime ? this.m_rangeInUse : -1; }
+
+  private cb func OnDistancesLoaded(token: ref<ResourceToken>) {
+    RWLock.Acquire(this.m_lock);
+    this.ApplyRange();
+    RWLock.Release(this.m_lock);
   }
 
   // The game's table of view distances. Characters are only updated properly with the cinematic set, not with those of vehicles.
   private func Distances() -> ref<entDistanceLODsPresets> {
     if !IsDefined(this.m_distances) || !this.m_distances.IsLoaded() { return null; }
-    let json: ref<JsonResource> = this.m_distances.GetResource() as JsonResource;
+    return BodyTweaksService.TableIn(this.m_distances.GetResource() as JsonResource);
+  }
+
+  private static func TableIn(json: ref<JsonResource>) -> ref<entDistanceLODsPresets> {
     if !IsDefined(json) { return null; }
     let inner: ref<JsonResource> = json.root as JsonResource;
     return (IsDefined(inner) ? inner.root : json.root) as entDistanceLODsPresets;
@@ -345,9 +733,6 @@ public class BodyTweaksService extends ScriptableService {
     // Nothing is built through this script before the callbacks below exist.
     if this.m_isStarted { return; }
     this.m_isStarted = true;
-    this.m_shorts = GameInstance.GetResourceDepot().LoadResource(BodyTweaksService.Shorts());
-    this.m_bigShorts = GameInstance.GetResourceDepot().LoadResource(BodyTweaksService.BigShorts());
-    this.m_distances = GameInstance.GetResourceDepot().LoadResource(r"engine\\systems\\visual_controller_lod_distances.json");
     this.m_original = new NewBody();
     let average: ref<NewMesh> = new NewMesh();
     average.m_path = BodyTweaksService.Average();
@@ -369,6 +754,8 @@ public class BodyTweaksService extends ScriptableService {
     if !IsDefined(builder) { return; }
     RWLock.Acquire(this.m_lock);
     this.ChangeMan(builder);
+    this.m_saved = null;
+    this.m_outfit = null;
     RWLock.Release(this.m_lock);
   }
 
@@ -378,7 +765,7 @@ public class BodyTweaksService extends ScriptableService {
     let watched: ref<WatchedMan> = this.WatchedFor(builder, template);
     let isRebuild: Bool = IsDefined(watched);
     if isRebuild { watched.m_isApplied = true; }
-    if this.m_clothing == 0 && !this.HasChoice(false) && !this.HasChoice(true) { return; }
+    if this.m_topless + this.m_sexy + this.m_naked == 0 && !this.HasChoice(false) && !this.HasChoice(true) && ArraySize(this.m_kept) == 0 { return; }
     if !IsDefined(template) || (!isRebuild && !IsDefined(template.GetEntity() as NPCPuppet)) { return; }
     if BodyTweaksService.IsYoung(TDBID.ToStringDEBUG(builder.GetRecordID()))
       || BodyTweaksService.IsYoung(NameToString(builder.GetAppearanceName())) {
@@ -411,18 +798,31 @@ public class BodyTweaksService extends ScriptableService {
     this.CountGarmentData(builder);
     // Clear the flag before ShowBody: a man whose torso is created there already changes his body inside it.
     this.m_isCounted = false;
-    if this.m_clothing > 0 { this.ShowBody(builder, seed, isBig); }
-    if !this.HasChoice(isBig) { return; }
+    this.m_saved = this.SavedFor(builder.GetAppearanceName());
+    this.m_outfit = new Outfit();
+    this.m_outfit.m_id = id;
+    this.m_outfit.m_look = builder.GetAppearanceName();
+    let clothing: Int32 = this.ShareOf(seed);
+    // Whoever is not altered or cannot be undressed keeps his shape, so that his clothes fit.
+    let isDressed: Bool = clothing == 0 || !this.ShowBody(builder, seed, clothing, isBig);
+    if isDressed {
+      this.m_outfit.m_clothing = 0;
+      this.m_outfit.m_garment = null;
+    }
+    let chosen: ref<NewBody> = this.BodyFor(isBig, isDressed, seed);
+    if IsDefined(chosen) { this.m_outfit.m_body = chosen.m_name; }
+    this.Remember(this.m_outfit);
+    if !this.HasChoice(isBig) && !IsDefined(this.m_saved) { return; }
 
     let added: array<ref<IComponent>>;
     let dependencies: array<entVisualControllerDependency>;
-    this.ChangeBodies(templateComponents, isBig, seed, added, dependencies);
+    this.ChangeBodies(templateComponents, isBig, isDressed, seed, added, dependencies);
     for component in added { template.AddComponent(component); }
     let addedCount: Int32 = ArraySize(added);
 
     if IsDefined(appearance) {
       ArrayClear(added);
-      this.ChangeBodies(appearanceComponents, isBig, seed, added, dependencies);
+      this.ChangeBodies(appearanceComponents, isBig, isDressed, seed, added, dependencies);
       for component in added { appearance.AddComponent(component); }
       addedCount += ArraySize(added);
     }
@@ -834,7 +1234,7 @@ public class BodyTweaksService extends ScriptableService {
     // No body has a skin of this name. The game falls back to the first one, which is this.
     if Equals(skin, n"default") || Equals(skin, n"None") { return n"01_ca_pale"; }
     let name: String = NameToString(skin);
-    let tones: array<CName> = [n"01_ca_pale", n"02_ca_limestone", n"03_ca_senna", n"04_ca_almond", n"05_bl_espresso", n"06_bl_dark"];
+    let tones: array<CName> = BodyTweaksService.Tones();
     for tone in tones {
       if StrBeginsWith(name, NameToString(tone) + "_old") || StrBeginsWith(name, NameToString(tone) + "_censored")
         || StrBeginsWith(name, NameToString(tone) + "_naked") { return tone; }
@@ -844,7 +1244,7 @@ public class BodyTweaksService extends ScriptableService {
 
   // Some looks have no torso under their clothes. They get the game's body, which ChangeBody then replaces like any other.
   // Null if it would not fit: the man stays dressed.
-  private func CreateBody(components: array<ref<IComponent>>, skin: CName, look: CName, out fromIndex: Int32) -> ref<entSkinnedMeshComponent> {
+  private func CreateBody(components: array<ref<IComponent>>, skin: CName, look: CName, keepsTrousers: Bool, out fromIndex: Int32) -> ref<entSkinnedMeshComponent> {
     let donor: ref<entSkinnedMeshComponent>;
     let i: Int32 = 0;
     while i < ArraySize(components) {
@@ -873,7 +1273,7 @@ public class BodyTweaksService extends ScriptableService {
       let part: ref<entSkinnedMeshComponent> = component as entSkinnedMeshComponent;
       if IsDefined(part) {
         let path: ResRef = ResourceAsyncRef.GetPath(part.mesh);
-        if Equals(path, BodyTweaksService.Collar()) || (this.m_clothing >= 2 && Equals(path, BodyTweaksService.Calves())) { BodyTweaksService.Hide(part); }
+        if Equals(path, BodyTweaksService.Collar()) || (!keepsTrousers && Equals(path, BodyTweaksService.Calves())) { BodyTweaksService.Hide(part); }
       }
     }
     let created: array<ref<IComponent>>;
@@ -894,10 +1294,22 @@ public class BodyTweaksService extends ScriptableService {
     return Cast<Int32>(mixed % Cast<Uint64>(count));
   }
 
+  private static func Tones() -> array<CName> {
+    return [n"01_ca_pale", n"02_ca_limestone", n"03_ca_senna", n"04_ca_almond", n"05_bl_espresso", n"06_bl_dark"];
+  }
+
+  // What this model calls the tone.
+  private static func SkinFor(source: ref<GenitalSource>, tone: CName) -> CName {
+    if ArraySize(source.m_skins) != 6 { return tone; }
+    let tones: array<CName> = BodyTweaksService.Tones();
+    let index: Int32 = ArrayFindFirst(tones, tone);
+    return source.m_skins[Max(index, 0)];
+  }
+
   // The tone for a mesh that only has the plain ones. "npc_02_black_dirt" is a dark skin, for example.
   private static func NearestTone(skin: CName, headSkin: CName) -> CName {
     let name: String = NameToString(skin);
-    let tones: array<CName> = [n"01_ca_pale", n"02_ca_limestone", n"03_ca_senna", n"04_ca_almond", n"05_bl_espresso", n"06_bl_dark"];
+    let tones: array<CName> = BodyTweaksService.Tones();
     let words: array<String> = ["_pale", "_limestone", "_senna", "_almond", "_espresso", "_black"];
     let i: Int32 = 0;
     while i < 6 {
@@ -910,16 +1322,27 @@ public class BodyTweaksService extends ScriptableService {
   // The mesh this man gets: from the pools the user marked. The seed makes the same man always get the same one.
   // When nothing is marked, the best mesh that was found is used, as before.
   // Models with a single skin tone go to men of that tone, and to others only if nothing else is ticked.
-  private func PickGenital(seed: Uint64, tone: CName, out isErect: Bool) -> ref<GenitalSource> {
+  // Big men can only use models that the scan fitted to their body.
+  private func PickGenital(seed: Uint64, tone: CName, out isErect: Bool, isBig: Bool, bigIndex: Int32) -> ref<GenitalSource> {
+    if IsDefined(this.m_saved) {
+      if Equals(this.m_saved.m_model, "") { return null; }
+      let saved: ref<GenitalSource> = this.ModelOf(this.m_saved);
+      if IsDefined(saved) && (!isBig || this.Fits(saved, bigIndex)) {
+        isErect = saved.m_kind == 1;
+        return saved;
+      }
+    }
     if this.m_genitalMode == 0 || ArraySize(this.m_genitals) == 0 { return null; }
     let erect: array<ref<GenitalSource>>;
     let flaccid: array<ref<GenitalSource>>;
     let otherErect: array<ref<GenitalSource>>;
     let otherFlaccid: array<ref<GenitalSource>>;
     for source in this.m_genitals {
-      let suits: Bool = Equals(source.m_tone, n"") || Equals(source.m_tone, n"None") || Equals(source.m_tone, tone);
-      if source.m_kind == 1 { if suits { ArrayPush(erect, source); } else { ArrayPush(otherErect, source); } }
-      if source.m_kind == 2 { if suits { ArrayPush(flaccid, source); } else { ArrayPush(otherFlaccid, source); } }
+      if !isBig || this.Fits(source, bigIndex) {
+        let suits: Bool = Equals(source.m_tone, n"") || Equals(source.m_tone, n"None") || Equals(source.m_tone, tone);
+        if source.m_kind == 1 { if suits { ArrayPush(erect, source); } else { ArrayPush(otherErect, source); } }
+        if source.m_kind == 2 { if suits { ArrayPush(flaccid, source); } else { ArrayPush(otherFlaccid, source); } }
+      }
     }
     if ArraySize(erect) == 0 { erect = otherErect; }
     if ArraySize(flaccid) == 0 { flaccid = otherFlaccid; }
@@ -937,17 +1360,23 @@ public class BodyTweaksService extends ScriptableService {
       else if BodyTweaksService.Draw(seed, 1640531527ul, 2) == 0 { pool = erect; isErect = true; }
       else { pool = flaccid; isErect = false; }
     }
-    if ArraySize(pool) == 0 { return this.MostDetailed(); }
+    if ArraySize(pool) == 0 {
+      // None of the ticked models fits him. The others were left out on purpose.
+      if this.HasMarked() { return null; }
+      return this.MostDetailed(isBig, bigIndex);
+    }
     let chosen: ref<GenitalSource> = pool[BodyTweaksService.Draw(seed, 1103515245ul, ArraySize(pool))];
-    if !IsDefined(chosen.m_token) { chosen.m_token = GameInstance.GetResourceDepot().LoadResource(chosen.m_path); }
+    this.GenitalReady(chosen, isBig, bigIndex);
     return chosen;
   }
 
   // The body mesh this man will have once ChangeBody is done, and the entry of the list it comes from, null for the game's own.
-  private func BodyToCome(part: ref<entSkinnedMeshComponent>, seed: Uint64, out entry: ref<NewBody>) -> ResRef {
+  private func BodyToCome(part: ref<entSkinnedMeshComponent>, isBig: Bool, seed: Uint64, out entry: ref<NewBody>) -> ResRef {
     let path: ResRef = ResourceAsyncRef.GetPath(part.mesh);
-    let body: ref<NewBody> = this.BodyFor(false, seed);
+    let body: ref<NewBody> = this.BodyFor(isBig, false, seed);
     if !IsDefined(body) { return path; }
+    // New bodies are made for the average skeleton. Big men only get skins, see ChangeBody.
+    if isBig && !body.IsSkin() { return path; }
     // Another skin on the game's own shape.
     if body.IsSkin() {
       if body.IsLoaded() && NotEquals(body.Reskinned(path), path) { entry = body; }
@@ -979,18 +1408,22 @@ public class BodyTweaksService extends ScriptableService {
   }
 
   // penis: the file of the model he got, or "none.mesh".
-  private func PubicHair(body: ref<entSkinnedMeshComponent>, components: array<ref<IComponent>>, seed: Uint64, penis: String,
+  private func PubicHair(body: ref<entSkinnedMeshComponent>, components: array<ref<IComponent>>, isBig: Bool, seed: Uint64, penis: String,
       out added: array<ref<IComponent>>, out dependencies: array<entVisualControllerDependency>) -> ref<entSkinnedMeshComponent> {
     let entry: ref<NewBody>;
-    let path: ResRef = this.BodyToCome(body, seed, entry);
+    let path: ResRef = this.BodyToCome(body, isBig, seed, entry);
     let isHairy: Bool = IsDefined(entry) ? entry.m_isHairy : this.m_ownIsHairy;
-    if !isHairy && (this.m_pubicMode == 0 || (this.m_pubicMode == 1 && BodyTweaksService.Draw(seed, 2654435761ul, 2) == 0)) { return null; }
+    let isSaved: Bool = IsDefined(this.m_saved);
+    if isSaved && Equals(this.m_saved.m_shape, "") { return null; }
+    if !isSaved && !isHairy && (this.m_pubicMode == 0 || (this.m_pubicMode == 1 && BodyTweaksService.Draw(seed, 2654435761ul, 2) == 0)) { return null; }
     for fit in this.m_pubicFits {
       if Equals(fit.m_body, path) {
         let file: ResRef = ResRef.FromString(fit.m_start + penis);
         if !this.PubicToken(file).IsLoaded() { return null; }
         let shape: String = ArraySize(this.m_pubicShapes) == 0 ? "bush"
           : this.m_pubicShapes[BodyTweaksService.Draw(seed, 3266489917ul, ArraySize(this.m_pubicShapes))];
+        if isSaved { shape = this.m_saved.m_shape; }
+        this.m_outfit.m_shape = shape;
         BodyTweaksService.AddPart(body, file, 18446744073709551615ul, n"_mnbt_pubic", added, dependencies);
         let last: Int32 = ArraySize(added) - 1;
         let hair: ref<entSkinnedMeshComponent> = added[last] as entSkinnedMeshComponent;
@@ -1003,8 +1436,15 @@ public class BodyTweaksService extends ScriptableService {
     return null;
   }
 
-  // Runs before the body is changed, so the new body takes over the mask and skin set here.
-  private func ShowBody(builder: ref<EntityBuilderWrapper>, seed: Uint64, isBig: Bool) -> Void {
+  // The skin of an undressed body. The game pairs some heads with a body of another tone, because clothes hide it. Tattoos,
+  // dirt and the like stay.
+  private static func SkinToCome(skin: CName, headSkin: CName) -> CName {
+    if BodyTweaksService.IsPlainTone(BodyTweaksService.BaseTone(skin)) && BodyTweaksService.IsPlainTone(headSkin) { return headSkin; }
+    return Equals(skin, n"default") || Equals(skin, n"None") ? n"01_ca_pale" : skin;
+  }
+
+  // Runs before the body is changed, so the new body takes over the mask and skin set here. False if he stays dressed.
+  private func ShowBody(builder: ref<EntityBuilderWrapper>, seed: Uint64, share: Int32, isBig: Bool) -> Bool {
     let template: ref<EntityBuilderTemplateWrapper> = builder.GetTemplate();
     let components: array<ref<IComponent>> = BodyTweaksService.TemplateParts(template);
     let templateCount: Int32 = ArraySize(components);
@@ -1020,6 +1460,7 @@ public class BodyTweaksService extends ScriptableService {
     let hasUnknownArms: Bool = false;
     let hasGloves: Bool = false;
     let hasTrousers: Bool = false;
+    let hasShoes: Bool = false;
     let hasBoots: Bool = false;
     let hasLongTop: Bool = false;
     let hasHood: Bool = false;
@@ -1038,6 +1479,7 @@ public class BodyTweaksService extends ScriptableService {
         if StrBeginsWith(name, "t2_") && (StrContains(name, "hood") || StrContains(name, "strap_vest")) { hasHood = true; }
         if StrBeginsWith(name, "h1_") && !StrContains(name, "specs") && !StrContains(name, "cyberware") { hasHat = true; }
         if BodyTweaksService.IsLongTop(name) { hasLongTop = true; }
+        if StrBeginsWith(name, "s1_") { hasShoes = true; }
         if StrBeginsWith(name, "s1_") && StrContains(name, "boot") { hasBoots = true; }
         if StrBeginsWith(name, "l1_") || BodyTweaksService.IsLowered(name) { hasTrousers = true; }
         if StrBeginsWith(name, "h0_") {
@@ -1047,35 +1489,66 @@ public class BodyTweaksService extends ScriptableService {
       }
       i += 1;
     }
-    if this.m_clothing == 2 && !(isBig ? this.m_bigShorts : this.m_shorts).IsLoaded() { return; }
     if isBig && !IsDefined(body) {
       this.CountReason("big man with another kind of body", look);
-      return;
+      return false;
+    }
+    let clothing: Int32 = share;
+    let garment: ref<Garment>;
+    // Which of the game's two big bodies this man has: 0 the ordinary one, 1 the boxer body.
+    let bigIndex: Int32 = 0;
+    if isBig {
+      bigIndex = BodyTweaksService.BigIndex(ResourceAsyncRef.GetPath(body.mesh));
+      // A big man only gets a model if the scan fitted one to his body. If none does, he never stands
+      // fully naked: he wears pants if any are offered, otherwise he at least keeps his own trousers.
+      if clothing == 3 && !this.HasBigModel(bigIndex) { clothing = 2; }
+      if clothing == 3 {
+        // While his model is still loading he stays dressed. Sick men get none, see below.
+        let skin: CName = BodyTweaksService.SkinToCome(body.meshAppearance, headSkin);
+        let willBeErect: Bool;
+        let model: ref<GenitalSource> = this.PickGenital(seed, BodyTweaksService.NearestTone(skin, headSkin), willBeErect, isBig, bigIndex);
+        if !BodyTweaksService.IsSick(skin) && IsDefined(model) && !this.GenitalReady(model, isBig, bigIndex) {
+          this.m_notReady += 1;
+          return false;
+        }
+      }
+    }
+    if clothing == 2 {
+      garment = this.PickGarment(seed, isBig);
+      // Nothing in his size: he keeps his own trousers.
+      if !IsDefined(garment) { clothing = 1; }
+      else if !this.IsGarmentLoaded(garment) { this.m_notReady += 1; return false; }
     }
     // Without an overall there would be nothing left below the waist.
-    if this.m_clothing == 1 && !hasTrousers {
+    if clothing == 1 && !hasTrousers {
       this.CountReason("topless: one-piece outfit or no trousers", look);
-      return;
+      return false;
     }
-    // Gloves stay on in topless mode; in the other modes they are hidden, so the hands are visible.
-    let withHands: Bool = this.m_clothing != 1 || !hasGloves;
+    this.m_outfit.m_clothing = clothing;
+    if clothing == 2 { this.m_outfit.m_garment = garment; }
+    let isBarefoot: Bool = IsDefined(this.m_saved) ? this.m_saved.m_isBarefoot : this.m_isBarefoot;
+    this.m_outfit.m_isBarefoot = isBarefoot;
+    // Naked men lose their gloves, so the hands are visible. The others keep them.
+    let withHands: Bool = clothing == 3 || !hasGloves;
     let gaps: Int32 = BodyTweaksService.ArmGaps(components, IsDefined(body) ? body.chunkMask : 0ul, withHands);
     if hasUnknownArms || gaps < 0 {
       this.CountReason(hasUnknownArms ? "arms of a single character" : "one cyberarm, and nothing for the other side", look);
-      return;
+      return false;
     }
     // The same parts of the body, at every detail level.
     let arms: Uint64 = 0ul;
     let torso: Uint64 = 60158916615ul;
-    // Part 3, the hips: covered by the shorts, visible when naked.
     let hips: Uint64 = 8ul * 8594130945ul;
     let legs: Uint64 = 2122750343415ul;
     let ownArms: Uint64 = 15400682653440ul;
+    // Repeats the mask of one detail level at all four.
+    let levels: Uint64 = 8594130945ul;
     if BodyTweaksService.Has(gaps, 1) { arms = arms | 2200097521920ul; }
     if BodyTweaksService.Has(gaps, 2) { arms = arms | 4400195043840ul; }
     if BodyTweaksService.Has(gaps, 4) { arms = arms | 8800390087680ul; }
     if IsDefined(body) && Equals(ResourceAsyncRef.GetPath(body.mesh), BodyTweaksService.BigBoxer()) {
-      // Twelve parts per detail level. The factor repeats a mask at all four levels.
+      // Twelve parts per detail level.
+      levels = 68736258049ul;
       arms = Cast<Uint64>(gaps) * 256ul * 68736258049ul;
       torso = 7ul * 68736258049ul;
       hips = 8ul * 68736258049ul;
@@ -1084,15 +1557,12 @@ public class BodyTweaksService extends ScriptableService {
     }
     let isAdded: Bool = !IsDefined(body);
     if isAdded {
-      if Equals(headSkin, n"") { return; }
-      body = this.CreateBody(components, headSkin, look, bodyIndex);
-      if !IsDefined(body) { return; }
+      if Equals(headSkin, n"") { return false; }
+      body = this.CreateBody(components, headSkin, look, clothing == 1, bodyIndex);
+      if !IsDefined(body) { return false; }
     }
 
-    // The game pairs some heads with a body of another tone, because clothes hide it. Tattoos, dirt and the like stay.
-    let isPlainBody: Bool = BodyTweaksService.IsPlainTone(BodyTweaksService.BaseTone(body.meshAppearance));
-    if isPlainBody && BodyTweaksService.IsPlainTone(headSkin) { body.meshAppearance = headSkin; }
-    if Equals(body.meshAppearance, n"default") || Equals(body.meshAppearance, n"None") { body.meshAppearance = n"01_ca_pale"; }
+    body.meshAppearance = BodyTweaksService.SkinToCome(body.meshAppearance, headSkin);
     BodyTweaksService.ShowArms(components, body.meshAppearance, withHands);
 
     if this.m_range > 0 {
@@ -1107,7 +1577,7 @@ public class BodyTweaksService extends ScriptableService {
         if StrBeginsWith(NameToString(component.GetName()), "h0_") { BodyTweaksService.DetachGarmentData(component); }
       }
     }
-    if this.m_clothing == 1 {
+    if clothing == 1 {
       for component in components {
         BodyTweaksService.HideTop(component);
         // A long shirt cuts the waistband away. With boots the data stays, it tucks the trouser legs in, but not after a
@@ -1119,56 +1589,113 @@ public class BodyTweaksService extends ScriptableService {
       body.chunkMask = body.chunkMask | torso | arms;
       this.m_shownCount += 1;
       if isAdded { this.InsertBody(body, components, bodyIndex < templateCount, template, appearance, seed); }
-      return;
+      return true;
     }
 
-    if this.m_clothing != 0 {
+    if clothing == 2 {
+      let keepsShoes: Bool = hasShoes && !isBarefoot;
+      for component in components {
+        BodyTweaksService.HideTop(component);
+        let name: String = NameToString(component.GetName());
+        if StrBeginsWith(name, "l1_") || BodyTweaksService.IsLowered(name) || StrBeginsWith(name, "GarmentSkinnedMesh")
+          || (!keepsShoes && StrBeginsWith(name, "s1_")) { BodyTweaksService.Hide(component); }
+        // What his own trousers cut from his shoes would be missing above the hem of shorter ones.
+        else if StrBeginsWith(name, "s1_") && !BodyTweaksService.Has(garment.m_hides, 32) { BodyTweaksService.DetachGarmentData(component); }
+      }
+      // Everything from the hips down that the garment does not cover. In his shoes his feet stay as they were.
+      let shown: Int32 = 248 - (garment.m_hides & 248);
+      let own: Uint64 = ownArms;
+      if keepsShoes {
+        shown -= 128;
+        own = own | (128ul * levels);
+      }
+      body.chunkMask = (body.chunkMask & own) | torso | (Cast<Uint64>(shown) * levels) | arms;
+    }
+    if clothing == 3 {
       for component in components { BodyTweaksService.HideClothes(component); }
-      // Torso and legs. Part 3, the hips, stays covered while the shorts are on.
-      body.chunkMask = (body.chunkMask & ownArms) | legs | arms;
-      if this.m_clothing == 3 { body.chunkMask = body.chunkMask | hips; }
+      body.chunkMask = (body.chunkMask & ownArms) | legs | hips | arms;
     }
 
     let added: array<ref<IComponent>>;
     let dependencies: array<entVisualControllerDependency>;
 
-    if this.m_clothing == 2 {
-      BodyTweaksService.AddPart(body, isBig ? BodyTweaksService.BigShorts() : BodyTweaksService.Shorts(), 18446744073709551615ul, n"_mnbt_shorts", added, dependencies);
-      let shorts: ref<entSkinnedMeshComponent> = added[0] as entSkinnedMeshComponent;
-      shorts.meshAppearance = n"black";
-      dependencies[0].appearanceName = n"black";
-      if bodyIndex < templateCount { template.AddComponent(shorts); } else { appearance.AddComponent(shorts); }
+    if clothing == 2 {
+      BodyTweaksService.AddPart(body, this.FittedGarment(garment, body, seed), garment.m_mask, n"_mnbt_garment", added, dependencies);
+      let trousers: ref<entSkinnedMeshComponent> = added[0] as entSkinnedMeshComponent;
+      trousers.meshAppearance = garment.m_colour;
+      dependencies[0].appearanceName = garment.m_colour;
+      if bodyIndex < templateCount { template.AddComponent(trousers); } else { appearance.AddComponent(trousers); }
+      this.m_garmentsAdded += 1;
     }
 
-    // Genitals on fully naked men only: under the shorts they would poke through. The models are made for the
-    // average body, so big men keep their own build. The user chooses which models are erect and which are flaccid.
-    if this.m_clothing == 3 && !isBig && !BodyTweaksService.IsSick(body.meshAppearance) {
+    // Genitals on men who are naked or wear pants with an open fly: through the opening the penis is to be seen,
+    // it cannot poke through the cloth. Men with such pants still do not count as naked. The models are fitted to
+    // the average body, or to one of the big bodies where the scan made a copy; a big man without such a copy
+    // is never undressed to the waist. The user chooses which models are erect and which are flaccid.
+    if (clothing == 3 || (clothing == 2 && garment.m_open)) && !BodyTweaksService.IsSick(body.meshAppearance) {
       let penis: String = "none.mesh";
       let erect: Bool;
       // The meshes come in the plain skin tones, not in the special ones like tattoos or dirt.
       let tone: CName = BodyTweaksService.NearestTone(body.meshAppearance, headSkin);
-      let source: ref<GenitalSource> = this.PickGenital(seed, tone, erect);
-      if IsDefined(source) && IsDefined(source.m_token) && source.m_token.IsLoaded() {
+      let source: ref<GenitalSource> = this.PickGenital(seed, tone, erect, isBig, bigIndex);
+      if IsDefined(source) {
+        this.m_outfit.m_model = source.m_file;
+        this.m_outfit.m_part = source.m_part;
+      }
+      if IsDefined(source) && this.GenitalReady(source, isBig, bigIndex) {
         let before: Int32 = ArraySize(added);
         let shownParts: Uint64 = source.m_part > 0 ? Cast<Uint64>(source.m_part) : 18446744073709551615ul;
-        BodyTweaksService.AddPart(body, source.m_path, shownParts, n"_mnbt_gens", added, dependencies);
+        // The jiggle test: a copy of the model that keeps its joints, hung on the game's own small skeleton.
+        // For big men the scan made such copies of the fitted models as well.
+        let jiggle: Bool = this.m_jiggle && this.DangleReady(source, isBig, bigIndex);
+        let shownPath: ResRef = this.GenitalPath(source, isBig, bigIndex, jiggle);
+        BodyTweaksService.AddPart(body, shownPath, shownParts, n"_mnbt_gens", added, dependencies);
         let genitals: ref<entSkinnedMeshComponent> = added[before] as entSkinnedMeshComponent;
-        genitals.meshAppearance = tone;
+        genitals.meshAppearance = BodyTweaksService.SkinFor(source, tone);
         dependencies[before].appearanceName = genitals.meshAppearance;
+        if jiggle {
+          // The game does it this way: the mesh is skinned to a small skeleton, and both are bound by name to
+          // the component that carries it. That small skeleton is steered by the body through a control
+          // binding; without it the engine has no root for the simulation and the whole appearance breaks.
+          let dangleName: CName = StringToName(NameToString(genitals.name) + "_dangles");
+          let bodySkin: ref<entSkinningBinding> = body.skinning as entSkinningBinding;
+          let rootName: CName = IsDefined(bodySkin) ? bodySkin.bindName : n"root";
+          let dangles: ref<AnimatedComponent> = new AnimatedComponent();
+          dangles.name = dangleName;
+          dangles.id = CreateCRUID(NameToHash(dangleName));
+          dangles.rig = ResourceRef.FromPath(ResRef.FromString("mnb\\dangle\\penis_dangles.rig"));
+          dangles.graph = ResourceRef.FromPath(ResRef.FromString("mnb\\dangle\\penis_dangles.animgraph"));
+          let control: ref<entAnimationControlBinding> = new entAnimationControlBinding();
+          control.bindName = rootName;
+          dangles.controlBinding = control;
+          let skin: ref<entSkinningBinding> = new entSkinningBinding();
+          skin.bindName = dangleName;
+          let attach: ref<entHardTransformBinding> = new entHardTransformBinding();
+          attach.bindName = dangleName;
+          genitals.skinning = skin;
+          genitals.parentTransform = attach;
+          if bodyIndex < templateCount { template.AddComponent(dangles); } else { appearance.AddComponent(dangles); }
+          this.m_dangleAdded += 1;
+        }
         if bodyIndex < templateCount { template.AddComponent(genitals); } else { appearance.AddComponent(genitals); }
         this.m_genitalsAdded += 1;
         if erect { this.m_genitalsErect += 1; } else { this.m_genitalsFlaccid += 1; }
         penis = source.m_file;
       }
-      let hair: ref<entSkinnedMeshComponent> = this.PubicHair(body, components, seed, penis, added, dependencies);
-      if IsDefined(hair) {
-        if bodyIndex < templateCount { template.AddComponent(hair); } else { appearance.AddComponent(hair); }
+      // Pubic hair only for men who are really naked: it lies on the body around the penis and would show
+      // through the cloth of pants with an open fly.
+      if clothing == 3 {
+        let hair: ref<entSkinnedMeshComponent> = this.PubicHair(body, components, isBig, seed, penis, added, dependencies);
+        if IsDefined(hair) {
+          if bodyIndex < templateCount { template.AddComponent(hair); } else { appearance.AddComponent(hair); }
+        }
       }
     }
 
     BodyTweaksService.AddDependencies(components, dependencies);
     this.m_shownCount += 1;
     if isAdded { this.InsertBody(body, components, bodyIndex < templateCount, template, appearance, seed); }
+    return true;
   }
 
   private func InsertBody(body: ref<entSkinnedMeshComponent>, components: array<ref<IComponent>>, inTemplate: Bool,
@@ -1176,7 +1703,7 @@ public class BodyTweaksService extends ScriptableService {
     let added: array<ref<IComponent>>;
     let dependencies: array<entVisualControllerDependency>;
     BodyTweaksService.AddDependency(body, dependencies);
-    if this.HasChoice(false) { this.ChangeBody(body, false, seed, added, dependencies); }
+    if this.HasChoice(false) || IsDefined(this.m_saved) { this.ChangeBody(body, false, false, seed, added, dependencies); }
     ArrayPush(added, body);
     for component in added {
       if inTemplate { template.AddComponent(component); } else { appearance.AddComponent(component); }
@@ -1207,13 +1734,18 @@ public class BodyTweaksService extends ScriptableService {
   }
 
   // Why this man still has the game's body. Goes through the same steps as ChangeBody.
-  private func WhyKept(part: ref<entSkinnedMeshComponent>, seed: Uint64) -> String {
+  private func WhyKept(part: ref<entSkinnedMeshComponent>, couldNotUndress: Bool, seed: Uint64) -> String {
     let isBig: Bool = BodyTweaksService.IsBigBody(part);
-    if !this.HasChoice(isBig) {
+    if !this.HasChoice(isBig) && !IsDefined(this.m_saved) {
       return isBig ? "big man, and only the game's own is selected for big men" : "only the game's own is selected for average men";
     }
-    let body: ref<NewBody> = this.BodyFor(isBig, seed);
-    if !IsDefined(body) { return "the random mix chose the game's own body"; }
+    let isDressed: Bool = couldNotUndress || this.ShareOf(seed) == 0;
+    let body: ref<NewBody> = this.BodyFor(isBig, isDressed, seed);
+    if !IsDefined(body) {
+      if IsDefined(this.m_saved) { return "his saved outfit has the game's own body"; }
+      if isDressed && !isBig { return couldNotUndress ? "he keeps his clothes, so he keeps his body" : "one of the unaltered men, by the sliders under Settings"; }
+      return "the random mix chose the game's own body";
+    }
     if !body.IsLoaded() { return "the new body is still loading"; }
     if body.IsSkin() {
       let path: ResRef = ResourceAsyncRef.GetPath(part.mesh);
@@ -1240,15 +1772,28 @@ public class BodyTweaksService extends ScriptableService {
     let kept: ref<entSkinnedMeshComponent>;
     let genital: Int32 = -1;
     let pubic: String;
+    let trousers: String;
+    let trouserColour: String;
+    let hasGarment: Bool = false;
     for component in puppet.GetComponents() {
       let part: ref<entSkinnedMeshComponent> = component as entSkinnedMeshComponent;
       if IsDefined(part) {
         let path: ResRef = ResourceAsyncRef.GetPath(part.mesh);
         if StrEndsWith(NameToString(part.name), "_mnbt_pubic") { pubic = NameToString(part.meshAppearance); }
+        if StrEndsWith(NameToString(part.name), "_mnbt_garment") {
+          hasGarment = true;
+          trousers = ResRef.ToString(path);
+          trouserColour = NameToString(part.meshAppearance);
+        }
+        // His own, if they were not taken off. The first piece is enough.
+        if Equals(trousers, "") && StrBeginsWith(NameToString(part.name), "l1_") && !StrContains(NameToString(part.name), "shadow") && part.chunkMask != 0ul {
+          trousers = ResRef.ToString(path);
+          trouserColour = NameToString(part.meshAppearance);
+        }
         let model: Int32 = 0;
         while model < ArraySize(this.m_genitals) {
           let shownPart: Int32 = this.m_genitals[model].m_part;
-          if Equals(this.m_genitals[model].m_path, path) && (shownPart == 0 || part.chunkMask == Cast<Uint64>(shownPart)) { genital = model; }
+          if this.m_genitals[model].IsMesh(path) && (shownPart == 0 || part.chunkMask == Cast<Uint64>(shownPart)) { genital = model; }
           model += 1;
         }
         for body in this.m_bodies {
@@ -1276,10 +1821,15 @@ public class BodyTweaksService extends ScriptableService {
     RWLock.Acquire(this.m_lock);
     let index: Int32 = ArrayFindFirst(this.m_reasonLooks, puppet.GetCurrentAppearanceName());
     if index >= 0 { reason = this.m_lookReasons[index]; }
+    let seed: Uint64 = BodyTweaksService.HashOf(puppet.GetEntityID()) + NameToHash(puppet.GetCurrentAppearanceName());
+    this.m_saved = this.SavedFor(puppet.GetCurrentAppearanceName());
+    // Reasons are kept for each look, but another man in the same look can belong to another share.
+    let clothing: Int32 = this.ShareOf(seed);
+    if !BodyTweaksService.IsWholeMan(reason) && (clothing == 0 || hasGarment || (clothing == 3 && StrBeginsWith(reason, "topless:"))) { reason = ""; }
     if Equals(kind, "") && IsDefined(kept) && !BodyTweaksService.IsWholeMan(reason) {
-      let seed: Uint64 = BodyTweaksService.HashOf(puppet.GetEntityID()) + NameToHash(puppet.GetCurrentAppearanceName());
-      reason = this.WhyKept(kept, seed) + (Equals(reason, "") ? "" : "; clothes: " + reason);
+      reason = this.WhyKept(kept, NotEquals(reason, ""), seed) + (Equals(reason, "") ? "" : "; clothes: " + reason);
     }
+    this.m_saved = null;
     RWLock.Release(this.m_lock);
     ArrayPush(out, NameToString(puppet.GetCurrentAppearanceName()));
     ArrayPush(out, TDBID.ToStringDEBUG(puppet.GetRecordID()));
@@ -1292,6 +1842,9 @@ public class BodyTweaksService extends ScriptableService {
     ArrayPush(out, s"\(genital)");
     // Shape and colour, empty for none.
     ArrayPush(out, pubic);
+    // The file and colour of his trousers, empty for none.
+    ArrayPush(out, trousers);
+    ArrayPush(out, trouserColour);
     return out;
   }
 
@@ -1365,10 +1918,16 @@ public class BodyTweaksService extends ScriptableService {
   }
 
   // One of the chosen entries. The same man always gets the same one. Null is the game's own body.
-  private func BodyFor(isBig: Bool, seed: Uint64) -> ref<NewBody> {
+  // isDressed: only other skins on the game's own body, because clothes do not fit the other shapes. Big men have nothing else anyway.
+  private func BodyFor(isBig: Bool, isDressed: Bool, seed: Uint64) -> ref<NewBody> {
+    if IsDefined(this.m_saved) {
+      if Equals(this.m_saved.m_body, "") { return null; }
+      let saved: ref<NewBody> = this.BodyNamed(this.m_saved.m_body);
+      if IsDefined(saved) && (!isDressed || saved.IsSkin()) { return saved; }
+    }
     let chosen: array<ref<NewBody>>;
     if (isBig ? this.m_keepBig : this.m_keepAverage) { ArrayPush(chosen, null); }
-    for body in this.m_bodies { if (isBig ? body.m_big : body.m_average) { ArrayPush(chosen, body); } }
+    for body in this.m_bodies { if (isBig ? body.m_big : body.m_average && (!isDressed || body.IsSkin())) { ArrayPush(chosen, body); } }
     if ArraySize(chosen) == 0 { return null; }
     return chosen[Cast<Int32>(seed % Cast<Uint64>(ArraySize(chosen)))];
   }
@@ -1412,20 +1971,20 @@ public class BodyTweaksService extends ScriptableService {
     if IsDefined(rigid) { rigid.chunkMask = 0ul; rigid.isEnabled = false; }
   }
 
-  private func ChangeBodies(components: array<ref<IComponent>>, isBig: Bool, seed: Uint64, out added: array<ref<IComponent>>,
+  private func ChangeBodies(components: array<ref<IComponent>>, isBig: Bool, isDressed: Bool, seed: Uint64, out added: array<ref<IComponent>>,
       out dependencies: array<entVisualControllerDependency>) -> Void {
     for component in components {
       let part: ref<entSkinnedMeshComponent> = component as entSkinnedMeshComponent;
-      if IsDefined(part) { this.ChangeBody(part, isBig, seed, added, dependencies); }
+      if IsDefined(part) { this.ChangeBody(part, isBig, isDressed, seed, added, dependencies); }
     }
   }
 
-  private func ChangeBody(part: ref<entSkinnedMeshComponent>, isBig: Bool, seed: Uint64, out added: array<ref<IComponent>>,
+  private func ChangeBody(part: ref<entSkinnedMeshComponent>, isBig: Bool, isDressed: Bool, seed: Uint64, out added: array<ref<IComponent>>,
       out dependencies: array<entVisualControllerDependency>) -> Void {
     let path: ResRef = ResourceAsyncRef.GetPath(part.mesh);
     if !(isBig ? BodyTweaksService.IsBigBody(part) : BodyTweaksService.IsBody(part)) { return; }
 
-    let body: ref<NewBody> = this.BodyFor(isBig, seed);
+    let body: ref<NewBody> = this.BodyFor(isBig, isDressed, seed);
     if !IsDefined(body) {
       this.CountMan(body, isBig);
       return;
@@ -1553,12 +2112,15 @@ public class BodyTweaksService extends ScriptableService {
           + (body.m_big ? "big" : "") + (body.IsLoaded() ? ")" : ", not loaded)"));
       }
     }
-    ArrayPush(out, s"clothing: \(this.m_clothing), clothes hidden so far on: \(this.m_shownCount); torso added: \(this.m_bodiesAdded); genitals added: \(this.m_genitalsAdded), erect: \(this.m_genitalsErect), flaccid: \(this.m_genitalsFlaccid)");
+    ArrayPush(out, s"of 100 men topless: \(this.m_topless), with other trousers: \(this.m_sexy), naked: \(this.m_naked); clothes hidden so far on: \(this.m_shownCount); trousers or shorts added: \(this.m_garmentsAdded), to choose from: \(ArraySize(this.m_garments)); torso added: \(this.m_bodiesAdded); genitals added: \(this.m_genitalsAdded), erect: \(this.m_genitalsErect), flaccid: \(this.m_genitalsFlaccid), jiggling: \(this.m_dangleAdded)");
     ArrayPush(out, s"pubic hair mode: \(this.m_pubicMode), added: \(this.m_pubicAdded), files in use: \(ArraySize(this.m_pubicPaths))");
     ArrayPush(out, s"garment data found (first 200 NPCs): \(this.m_garmentData), naming their body: \(this.m_garmentDataForBody)");
     let table: ref<entDistanceLODsPresets> = this.Distances();
     ArrayPush(out, s"distance chosen: \(this.m_range), in the game's table: "
-      + (IsDefined(table) ? FloatToString(table.definitions[2].cinematicDistanceLODs[3]) : "not found"));
+      + (IsDefined(table) ? FloatToString(table.definitions[2].cinematicDistanceLODs[3]) : "not found") + s", in time for the start of the game: \(this.RangeInUse())");
+    ArrayPush(out, s"saved outfits: \(ArraySize(this.m_kept))");
+    if ArraySize(this.m_switches) > 0 { ArrayPush(out, "undressed men changing between the simple figure and their real look, latest last:"); }
+    for change in this.m_switches { ArrayPush(out, "  " + change); }
     ArrayPush(out, s"components added: \(this.m_componentsAdded)");
     ArrayPush(out, s"left alone, meshes still loading: \(this.m_notReady)");
     ArrayPush(out, "left alone or dressed:");
@@ -1571,4 +2133,11 @@ public class BodyTweaksService extends ScriptableService {
     for skin in this.m_skippedSkins { ArrayPush(out, "  " + skin); }
     return out;
   }
+}
+
+// Sent by the game when it changes between the simple figure for far away and the real look.
+@addMethod(NPCPuppet)
+protected cb func OnSpicyRemixAppearanceStatus(event: ref<entAppearanceStatusEvent>) -> Bool {
+  let service: ref<BodyTweaksService> = BodyTweaksService.Get();
+  if IsDefined(service) { service.NoteStatus(this, event.status); }
 }

@@ -25,7 +25,7 @@ class LockingTest(unittest.TestCase):
     def test_no_lock_is_taken_twice(self):
         code = functions("BodyTweaks.reds")
         takes = {n for n, c in code.items() if "Acquire(this.m_lock)" in c or n == "Locked"}
-        self.assertEqual(takes, {"Locked", "Start", "OnEntityExtract", "OnEntityReassemble", "WatchRebuild", "Info", "Describe"})
+        self.assertEqual(takes, {"Locked", "Start", "OnEntityExtract", "OnEntityReassemble", "WatchRebuild", "Info", "Describe", "NoteStatus", "OnDistancesLoaded", "OnTableRead"})
         for name, text in code.items():
             for other in takes:
                 self.assertIsNone(re.search(r"(?:this|BodyTweaksService)\.%s\(" % other, text), f"{name} calls {other}")

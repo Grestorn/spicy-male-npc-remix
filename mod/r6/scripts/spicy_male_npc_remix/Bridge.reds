@@ -12,11 +12,20 @@ public class BodyTweaksBridge extends ScriptableSystem {
   public func AddReskin(from: String, to: String, isBig: Bool) -> Void { let service: ref<BodyTweaksService> = BodyTweaksService.Locked(); service.AddReskin(from, to, isBig); service.Unlock(); }
   public func Choose(index: Int32, isBig: Bool, on: Bool) -> Void { let service: ref<BodyTweaksService> = BodyTweaksService.Locked(); service.Choose(index, isBig, on); service.Unlock(); }
   public func Count(index: Int32, isBig: Bool) -> Int32 { return BodyTweaksService.Get().Count(index, isBig); }
-  public func SetClothing(clothing: Int32) -> Void { let service: ref<BodyTweaksService> = BodyTweaksService.Locked(); service.SetClothing(clothing); service.Unlock(); }
-  public func Clothing() -> Int32 { return BodyTweaksService.Get().Clothing(); }
+  public func SetShares(topless: Int32, sexy: Int32, naked: Int32) -> Void { let service: ref<BodyTweaksService> = BodyTweaksService.Locked(); service.SetShares(topless, sexy, naked); service.Unlock(); }
+  public func ClearGarments() -> Void { let service: ref<BodyTweaksService> = BodyTweaksService.Locked(); service.ClearGarments(); service.Unlock(); }
+  public func AddGarment(category: Int32, path: String, colour: String, mask: Int32, hides: Int32, isBig: Bool, open: Bool) -> Void { let service: ref<BodyTweaksService> = BodyTweaksService.Locked(); service.AddGarment(category, path, colour, mask, hides, isBig, open); service.Unlock(); }
+  public func AddGarmentFit(path: String, body: String, fitted: String) -> Void { let service: ref<BodyTweaksService> = BodyTweaksService.Locked(); service.AddGarmentFit(path, body, fitted); service.Unlock(); }
+  public func ClearOutfits() -> Void { let service: ref<BodyTweaksService> = BodyTweaksService.Locked(); service.ClearOutfits(); service.Unlock(); }
+  public func KeepOutfit(look: CName, clothing: Int32, body: String, model: String, part: Int32, shape: String, isBarefoot: Bool) -> Void { let service: ref<BodyTweaksService> = BodyTweaksService.Locked(); service.KeepOutfit(look, clothing, body, model, part, shape, isBarefoot); service.Unlock(); }
+  public func KeepGarment(path: String, colour: String, mask: Int32, hides: Int32, isBig: Bool, open: Bool) -> Void { let service: ref<BodyTweaksService> = BodyTweaksService.Locked(); service.KeepGarment(path, colour, mask, hides, isBig, open); service.Unlock(); }
+  public func OutfitOf(target: ref<GameObject>, look: CName) -> array<String> { let service: ref<BodyTweaksService> = BodyTweaksService.Locked(); let result: array<String> = service.OutfitOf(target, look); service.Unlock(); return result; }
+  public func SetBarefoot(on: Bool) -> Void { let service: ref<BodyTweaksService> = BodyTweaksService.Locked(); service.SetBarefoot(on); service.Unlock(); }
   public func ClearGenitals() -> Void { let service: ref<BodyTweaksService> = BodyTweaksService.Locked(); service.ClearGenitals(); service.Unlock(); }
-  public func AddGenital(path: String, vertices: Int32, part: Int32, tone: String, file: String) -> Void { let service: ref<BodyTweaksService> = BodyTweaksService.Locked(); service.AddGenital(path, vertices, part, tone, file); service.Unlock(); }
+  public func AddGenital(path: String, vertices: Int32, part: Int32, tone: String, file: String, dangle: String, big0: String, big1: String, bigDangle0: String, bigDangle1: String) -> Void { let service: ref<BodyTweaksService> = BodyTweaksService.Locked(); service.AddGenital(path, vertices, part, tone, file, dangle, big0, big1, bigDangle0, bigDangle1); service.Unlock(); }
+  public func AddGenitalSkin(index: Int32, skin: String) -> Void { let service: ref<BodyTweaksService> = BodyTweaksService.Locked(); service.AddGenitalSkin(index, skin); service.Unlock(); }
   public func MarkGenital(index: Int32, kind: String) -> Void { let service: ref<BodyTweaksService> = BodyTweaksService.Locked(); service.MarkGenital(index, kind); service.Unlock(); }
+  public func SetJiggle(on: Bool) -> Void { let service: ref<BodyTweaksService> = BodyTweaksService.Locked(); service.SetJiggle(on); service.Unlock(); }
   public func SetGenitalMode(mode: Int32) -> Void { let service: ref<BodyTweaksService> = BodyTweaksService.Locked(); service.SetGenitalMode(mode); service.Unlock(); }
   public func ClearPubicHair() -> Void { let service: ref<BodyTweaksService> = BodyTweaksService.Locked(); service.ClearPubicHair(); service.Unlock(); }
   public func AddPubicFit(body: String, start: String) -> Void { let service: ref<BodyTweaksService> = BodyTweaksService.Locked(); service.AddPubicFit(body, start); service.Unlock(); }
@@ -24,6 +33,7 @@ public class BodyTweaksBridge extends ScriptableSystem {
   public func SetHairy(index: Int32, on: Bool) -> Void { let service: ref<BodyTweaksService> = BodyTweaksService.Locked(); service.SetHairy(index, on); service.Unlock(); }
   public func SetPubicMode(mode: Int32) -> Void { let service: ref<BodyTweaksService> = BodyTweaksService.Locked(); service.SetPubicMode(mode); service.Unlock(); }
   public func SetRange(range: Int32) -> Void { let service: ref<BodyTweaksService> = BodyTweaksService.Locked(); service.SetRange(range); service.Unlock(); }
+  public func RangeInUse() -> Int32 { return BodyTweaksService.Get().RangeInUse(); }
   public func Range() -> Int32 { return BodyTweaksService.Get().Range(); }
   public func SetExcluded(look: CName, excluded: Bool) -> Void { let service: ref<BodyTweaksService> = BodyTweaksService.Locked(); service.SetExcluded(look, excluded); service.Unlock(); }
   public func Describe(target: ref<GameObject>) -> String { return BodyTweaksService.Get().Describe(target); }

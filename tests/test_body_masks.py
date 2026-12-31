@@ -24,6 +24,10 @@ class BodyMasksTest(unittest.TestCase):
         without_hips = [part for part in range(8) if part != 3]
         self.assertIn(f"let legs: Uint64 = {mask(*without_hips)}ul", script)
         self.assertIn(f"let ownArms: Uint64 = {mask(8, 9, 10)}ul", script)
+        # What a garment leaves visible is repeated at every detail level as well.
+        self.assertIn(f"let levels: Uint64 = {mask(0)}ul", script)
+        self.assertIn(f"levels = {sum(1 << (12 * level) for level in range(DETAIL_LEVELS))}ul", script)
+        self.assertIn(f"{sum(1 << part for part in range(3, 8))} - (garment.m_hides & {sum(1 << part for part in range(3, 8))})", script)
         # The boxer body has twelve parts per detail level.
         twelve = sum(1 << (12 * level) for level in range(DETAIL_LEVELS))
         self.assertIn(f"* {twelve}ul", script)

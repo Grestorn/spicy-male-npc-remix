@@ -2,7 +2,7 @@ NAME
 Spicy Male NPC Remix
 
 SHORT DESCRIPTION
-Gives the men of Night City new bodies and skins, taken from the body mods you already have, and mixes as many of them as you like. Clothes are optional: unchanged, topless, boxer shorts or naked. Changes NPCs only, never V.
+Gives the men of Night City new bodies and skins, taken from the body mods you already have, and mixes as many of them as you like. Clothes are optional: unchanged, topless, sexy trousers and shorts, or naked. Changes NPCs only, never V.
 
 PICTURES (in docs/screenshots, time in the file name, caption)
 Banner: docs/banner.png (1300x372)
@@ -14,7 +14,7 @@ Main picture: 21.17.18  Every man gets his own mix of body and skin
 6: 21.23.13  Waiting outside the Afterlife
 7: 21.41.15  Choose as many bodies and skins as you like
 8: 21.41.21  Options for naked men
-9: 21.41.31  The last scan, and how to scan again
+9: NEW PICTURE NEEDED  The scan in the tab "Settings"
 Optional, darker than the others:
 10: 21.23.00  Having a drink on the stairs to the Afterlife
 11: 21.21.03  A quiet corner of the bar
@@ -36,47 +36,83 @@ Body and skin mods replace the same game files. You can [b]install[/b] as many a
 [size=4][b]What it does[/b][/size]
 [list]
 [*][b]Bodies and skins:[/b] choose one or many for average men. Several are mixed at random. Big men keep their own body and can get other skins.[/*]
-[*][b]Clothes:[/b] unchanged, topless, boxer shorts or naked.[/*]
-[*][b]Naked men:[/b] penis models from the game and from your mods, erect, flaccid or mixed, and pubic hair in five shapes that follows the colour of his hair.[/*]
+[*][b]Settings:[/b] sliders for how many men stay unaltered, are topless, topless in sexy pants or naked. Another slider sets how far away men are shown undressed.[/*]
+[*][b]Sexy pants:[/b] nine categories from the game, plus pants and underwear from your mods.[/*]
+[*][b]Nudity:[/b] penis models from the game and from your mods, erect, flaccid or mixed, and pubic hair in five shapes that follows the colour of his hair. The scan also fits the models to the two big bodies of the game; models that fit big men carry the badge "big men". A big man without a fitting model never stands fully naked.[/*]
+[*][b]Jiggling:[/b] penises can move like V's, with the game's own motion. Not every model supports this. Those that do are marked "jiggles" in the list, and one checkbox turns it on or off.[/*]
+[*][b]Save an outfit:[/b] a character who is created anew, for example after loading, gets a new random outfit. Save it with a hotkey or in the tab "Characters", and he keeps what he has now: body, skin, pants and the rest. Everyone with the same look gets it too.[/*]
 [*][b]You decide who:[/b] aim at a man and block his look with a hotkey, and he stays as the game made him.[/*]
 [*][b]Everything in one window[/b] in the Cyber Engine Tweaks overlay. Changes can be applied to the men around you without reloading.[/*]
 [/list]
-Everything spicy is optional. Clothes are unchanged until you decide otherwise.
+Everything spicy is optional. At first men are topless and nobody is naked. Four sliders change that, down to men who all keep their clothes.
 
 [size=4][b]Requirements[/b][/size]
 [list]
 [*][url=https://www.nexusmods.com/cyberpunk2077/mods/107]Cyber Engine Tweaks[/url][/*]
 [*][url=https://www.nexusmods.com/cyberpunk2077/mods/1511]redscript[/url][/*]
 [*][url=https://www.nexusmods.com/cyberpunk2077/mods/7780]Codeware[/url], which needs [url=https://www.nexusmods.com/cyberpunk2077/mods/2380]RED4ext[/url][/*]
+[*]Spicy Male NPC Scanner (LINK TO ITS PAGE), which finds your mods. It is a download of its own.[/*]
+[*]Optional but recommended: [url=https://www.nexusmods.com/cyberpunk2077/mods/4198]ArchiveXL[/url]. Some pants (such as Classic Swim Trunks) and Bag of Dicks need it for their colours. Without it, the scan leaves them out.[/*]
 [*]Body, skin and penis mods for male V, best several of them. [b]None are included.[/b] See the list of mods I tested below.[/*]
 [/list]
 Made and tested with game version 2.51.
 
 [size=4][b]Installation[/b][/size]
 [list=1]
-[*]Install and enable this mod with your mod manager.[/*]
+[*]Install and enable this mod and the Spicy Male NPC Scanner with your mod manager.[/*]
 [*]Install all the body and skin mods you like in your mod manager as well, but [b]do not enable them[/b]. Only the body and the skin that V should have are enabled, if any. If your mod manager enables new mods by itself, disable them again. A download alone is not enough, the mod has to be installed.[/*]
-[*]Close the game. Open the folder [b]bin\x64\plugins\cyber_engine_tweaks\mods\spicy_male_npc_remix[/b] in your game folder and start [b]Scan Mods.bat[/b].[/*]
-[*]It finds the staging folder of Vortex or Mod Organizer 2 and suggests it. Press Enter, or type another folder. With many mods the scan takes a few minutes.[/*]
-[*]Start the game and open the Cyber Engine Tweaks overlay with the key you chose for it. Cyber Engine Tweaks asks for that key when you start the game with it for the first time. Then choose bodies, skins and clothes in the window "Spicy Male NPC Remix".[/*]
+[*]Start the game and open the Cyber Engine Tweaks overlay with the key you chose for it. Cyber Engine Tweaks asks for that key when you start the game with it for the first time. You can do this in the main menu.[/*]
+[*]Press [b]Scan now[/b], the big orange button at the bottom of the tab "Settings" in the window "Spicy Male NPC Remix". The staging folder of Vortex or Mod Organizer 2 is found by itself, and you can add other folders. The scan runs in the background, usually for less than a few minutes.[/*]
+[*]Restart the game when the scan is done. All bodies and skins it found are switched on at first. Change that in the same window, and choose what men wear.[/*]
 [/list]
-Run the scan again whenever you add or update a body, skin or penis mod.
+[b]Do not skip the scan.[/b] Without it men can only undress and wear pants of the game: no alternative bodies or skins, no pubic hair and no penis models.
 
-[b]No mod manager?[/b] Put your downloads into the folder "Put body mods here", next to Scan Mods.bat. They usually do not need to be extracted. If one does, the scan tells you.
+Run the scan again whenever you add or update a body, skin, penis or pants mod.
 
-[b]Mod Organizer 2:[/b] start Scan Mods.bat in the folder where MO2 keeps this mod (right-click the mod, "Open in Explorer"). When you update this mod, choose "Merge", because "Replace" deletes your settings and the result of the scan. MO2 support is new and I do not use it for this game myself, so please tell me how it works for you.
+[b]The copies can need more than a gigabyte.[/b] When you have chosen what you like, press [b]Remove what is not ticked[/b] at the end of the tab "Settings" and restart the game. Your mods are not changed, and another scan brings everything back.
+
+[b]No mod manager, or a mod that is not in it?[/b] This is an additional option for advanced users: extract the download into the folder [b]bin\x64\plugins\cyber_engine_tweaks\mods\spicy_male_npc_remix\Put body mods here[/b] in your game folder. The scan always searches this folder, and also the mods that are in the game itself. It does not open zip, 7z or rar files, so they have to be unpacked. This is also true for folders you add in the window.
+
+[b]Mod Organizer 2:[/b] a portable installation cannot be found from inside the game. Type the path of its folder "mods" into the window and press "Add folder". I do not use MO2 for this game myself, so please tell me how it works for you.
 
 [size=4][b]Mods I tested it with[/b][/size]
 [list]
 [*]Bodies: [url=https://www.nexusmods.com/cyberpunk2077/mods/8766]Atlas[/url], [url=https://www.nexusmods.com/cyberpunk2077/mods/4968]Adonis UV[/url] (needs the [url=https://www.nexusmods.com/cyberpunk2077/mods/3783]UV Framework[/url]), [url=https://www.nexusmods.com/cyberpunk2077/mods/6423]Gymfiend VTK[/url][/*]
 [*]Skins: [url=https://www.nexusmods.com/cyberpunk2077/mods/6013]UV MascV 4K Skin[/url], [url=https://www.nexusmods.com/cyberpunk2077/mods/21823]RIPPED[/url], [url=https://www.nexusmods.com/cyberpunk2077/mods/7161]High-Res Body Skins 4K[/url][/*]
-[*]Penis models: [url=https://www.nexusmods.com/cyberpunk2077/mods/22656]Bag of Dicks[/url] (this one has to be enabled), [url=https://www.nexusmods.com/cyberpunk2077/mods/790]Appearance Menu Mod[/url][/*]
+[*]Pants and underwear: [url=https://www.nexusmods.com/cyberpunk2077/mods/14764]Undies by PinkyDude[/url] (recommended, see below)[/*]
+[*]Penis models: [url=https://www.nexusmods.com/cyberpunk2077/mods/22656]Bag of Dicks[/url] (this one has to be enabled), [url=https://www.nexusmods.com/cyberpunk2077/mods/790]Appearance Menu Mod[/url], [url=https://www.nexusmods.com/cyberpunk2077/mods/18488]Naughty Wishes[/url] (recommended), [url=https://www.nexusmods.com/cyberpunk2077/mods/21864]Cock Cage For V[/url], [url=https://www.nexusmods.com/cyberpunk2077/mods/28360]Rubber Cocksheath and PA Piercing[/url] (without the piercing)[/*]
+[*]Works, but not recommended: [url=https://www.nexusmods.com/cyberpunk2077/mods/24066]Morning and Night - Genitalia Box[/url]. The models do not blend into the body, so they do not look natural. They are off until you choose them.[/*]
 [/list]
-Other mods should work as well. The tab "Scan" shows which mods were left out and why.
+Other mods should work as well. The file scanner.log says which mods were left out and why, see "Questions" below.
+
+[size=4][b]Recommended: Undies by PinkyDude[/b][/size]
+[url=https://www.nexusmods.com/cyberpunk2077/mods/14764]Undies[/url] is my preferred addition for the sexy pants, and this mod supports it explicitly: boxer, briefs, jockstrap, underpants and window, each with its own checkbox and in many colours, with or without a bulge.
+[list]
+[*]Install the "ALL IN ONE" file, or only the types and colours you want. You do not have to enable it, unless V should wear it too.[/*]
+[*]If you use Adonis or Gymfiend, also install the file "REFIT" for that body. The scan measures which version fits which body and uses it by itself, also with both refits installed.[/*]
+[*]Scan again afterwards. The types appear in the tab "Sexy pants" under "From your mods".[/*]
+[*]Big men do not get them, because there is no version in their size.[/*]
+[/list]
+[b]Performance:[/b] these models are made for V and very detailed, also at a distance. With many men around, that can cost some frames per second. If you notice it, lower the slider "Distance" in the tab "Settings": men further away then wear their original clothes.
+
+The scan also finds pants in other clothing mods for V. It leaves out whole outfits, and pants that do not fit a man or have colours that only exist while the game runs. Pants with an open fly, such as [url=https://www.nexusmods.com/cyberpunk2077/mods/33268]Kurt Pants Unzipped[/url], are marked NSFW and off at first: the men wearing them show their penis through the opening, without being counted as naked.
+
+[size=4][b]How the penis models work[/b][/size]
+In the tab "Nudity" you choose what naked men show: none, mixed, erect or flaccid. "Mixed" means about half of them are erect.
+
+Below that, the list "Models" shows every penis model the scan found, each with the choice Off, Flaccid or Erect. [b]This choice does not change the model.[/b] Every model has a fixed shape, and it is either flaccid or erect. The mod cannot see which, so the list tells it. If you mark an erect model as flaccid, it still looks erect, but is then used for the flaccid men.
+
+For the models of the game and of the mods named above, this is already set. A few of them are off because they do not look right on NPCs. You only need the list for two things:
+[list]
+[*][b]New models the mod does not know:[/b] they are off at first. Mark them as flaccid or erect, whichever they are, and they are used.[/*]
+[*][b]Models you do not like:[/b] set them to Off.[/*]
+[/list]
+The button "Recommended" sets all models the mod knows back to their original choice.
 
 [size=4][b]Good to know[/b][/size]
 [list]
-[*][b]Clothes can clip.[/b] They are made for the game's own body, so a more muscular one can poke through. Use at least "Topless" with other bodies, or choose "The game's body with another skin", which always fits. The UV Framework or refits for V do not change this, because NPCs wear other clothes.[/*]
+[*][b]Dressed men keep their body.[/b] Clothes are made for the game's own body, a more muscular one would poke through. So other bodies only appear on men who are at least topless. Men who stay dressed can still get another skin, from those ticked under "The game's body with another skin".[/*]
+[*]Sick people keep their own look below the waist.[/*]
 [*]Thin gaps at the shoulders can show from afar, and in extreme poses such as yoga also close up.[/*]
 [*]Men seen from very far away still wear their original clothes. A slider sets the distance.[/*]
 [*]Many named characters have a body of their own and stay as they are.[/*]
@@ -84,16 +120,22 @@ Other mods should work as well. The tab "Scan" shows which mods were left out an
 [/list]
 [size=4][b]Questions[/b][/size]
 [b]Nothing changed.[/b]
-Open the tab "Scan". If it lists no bodies, check that your body mods are installed in your mod manager and not only downloaded, then start Scan Mods.bat again. If it does, choose some in the tab "Average men" and press "Apply to men nearby".
+Open the tab "Settings". Its last section says what the scan found. If there are no bodies, check that your body mods are installed in your mod manager and not only downloaded, then scan again. If it does, choose some in the tab "Average men" and press "Apply to men nearby".
+
+[b]What is "The game's own" in the menu?[/b]
+What men look like without this mod. If a skin mod is enabled in your mod manager, it replaces the game's own textures, so "The game's own" shows that skin. An enabled body mod usually changes only V, because NPCs have a body file of their own. To give NPCs that body, scan it and tick it in the menu.
 
 [b]Do I have to enable all these body mods?[/b]
 No, please do not, they would conflict with each other. Installed is enough. The exception is Bag of Dicks: enable it before you start the scan and keep it enabled.
 
+[b]A mod is missing after the scan, or the scan fails.[/b]
+Look at the log file bin\x64\plugins\cyber_engine_tweaks\mods\spicy_male_npc_remix\scanner.log in your game folder. It says what was found in every file, and what was left out and why. If that does not help, send me the file. It contains the paths of your mods.
+
 [b]One man looks wrong.[/b]
-Aim at him and use the hotkey "Pause and show the body of the man in the crosshair". Please post what the window shows, that helps me most. Until it is fixed, you can block his look with the other hotkey. Hotkeys are set in the overlay under "Bindings".
+Aim at him and use the hotkey "Pause and show the body of the man in the crosshair". Please post what the window shows, that helps me most. If I ask for more, tick "Write report.txt and history.txt" at the end of the tab "Characters" and send me these files from the folder of the mod. Until it is fixed, you can block his look with the other hotkey. Hotkeys are set in the overlay under "Bindings".
 
 [b]How do I uninstall it?[/b]
-Remove it with your mod manager. Then delete the folder spicy_male_npc_remix mentioned above, if it is still there, and archive\pc\mod\male_npc_bodies.archive.
+Remove it and the scanner with your mod manager. Then delete the folder bin\x64\plugins\cyber_engine_tweaks\mods\spicy_male_npc_remix, if it is still there, and archive\pc\mod\spicy-male-npc-remix.archive.
 
 [size=4][b]Credits[/b][/size]
 [list]

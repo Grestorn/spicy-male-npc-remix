@@ -1,8 +1,103 @@
 -- Spicy Male NPC Remix: mode selection and report for BodyTweaks.reds.
 local SYSTEM = 'SpicyMaleNpcRemix.BodyTweaksBridge'
 local REPORT_SECONDS = 10
--- Same order as m_clothing in BodyTweaks.reds.
-local CLOTHING = { 'Unchanged', 'Topless', 'Boxer shorts', 'Naked' }
+-- How many of 100 men are changed in which way, in the order of SetShares in BodyTweaks.reds. It does not get the last one, which is the
+-- rest: together they are always 100.
+local SHARES = { 'Topless, own pants', 'Topless, sexy pants', 'Naked', 'Unaltered' }
+local SEXY, NAKED, UNALTERED = 2, 3, 4
+-- Nobody is naked until the user wants it.
+local shares = { 50, 50, 0, 0 }
+-- While a slider is held: its index, and the shares from before.
+local dragged = nil
+-- Defined further down.
+local saveShares
+
+-- Trousers and shorts of the game, made for V. Each man gets one of the ticked categories, then one of its colours.
+-- id: for the settings file, stays the same when a label changes. The labels describe the cut, because the colours change the material.
+-- In each piece: the file, the parts of the body that are completely inside (as bits: 8 hips,
+-- 16 thighs, 32 knees), the file for big men if there is one, and the colours. A colour can be
+-- { name, parts of the mesh to show }. Then the names of V's items: how they begin, and the rest for each colour. Checked against the meshes: hiding more leaves holes at the hem.
+local LEGS, CASUAL = 'base\\characters\\garment\\player_equipment\\legs\\', 'base\\characters\\garment\\citizen_casual\\legs\\'
+local GARMENTS = {
+	{ id = 'shorts', label = 'Hot pants', pieces = {
+		-- Shorts_01
+		{ LEGS .. 'l1_054_shorts__latino\\l1_054_pma_shorts__latino.mesh', 0, CASUAL .. 'l1_054_shorts__latino\\l1_054_mb_shorts__latino.mesh',
+			{ 'default', { 'leo', 31 }, 'rich', { 'gold', 25 }, 'latex_pink' },
+			'Shorts_01', { 'basic_01', 'old_01', 'old_02', 'old_03', 'rich_01' } },
+		-- Shorts_02
+		{ LEGS .. 'l1_013_shorts__small\\l1_013_pma_shorts__small.mesh', 0, nil, { 'default', 'yellow', 'red', 'mil', 'gold', 'leo' },
+			'Shorts_02', { 'basic_01', 'basic_02', 'old_01', 'old_02', 'rich_01', 'rich_02' } } } },
+	{ id = 'boxer', label = 'Long shorts', pieces = {
+		-- Shorts_03
+		{ LEGS .. 'l1_008_shorts__long\\l1_008_pma_shorts__long.mesh', 8, CASUAL .. 'l1_008_shorts__long\\l1_008_mb_shorts__long.mesh',
+			{ 'black', 'blueish', 'red', 'white', 'green' },
+			'Shorts_03', { 'basic_01', 'basic_02', 'basic_03', 'old_01', 'rich_01' } },
+		-- Shorts_04
+		{ LEGS .. 'l1_069_shorts__torn_shorts\\l1_069_pma_shorts__torn_shorts.mesh', 8, nil, { 'blue', 'default', 'moro', 'orange_blue_pattern' },
+			'Shorts_04', { 'old_01', 'old_02', 'old_03', 'old_04' } } } },
+	{ id = 'baggies', label = 'Cargo shorts', pieces = {
+		-- Shorts_05: long trousers without the parts for the lower legs. The version for big men cannot be shortened.
+		{ LEGS .. 'l1_021_pants__cargo_computer\\l1_021_pma_pants__cargo_computer.mesh', 8, nil, { { 'denim_moro_dirt', 636 }, { 'denim_pink_pattern', 1148 },
+			{ 'leather_yellow_pattern', 1148 }, { 'denim_orange_pattern', 636 }, { 'denim_blue_orange', 1148 } },
+			'Shorts_05', { 'old_01', 'old_02', 'old_03', 'old_04', 'old_05' } } } },
+	{ id = 'skinnypants', label = 'Skinny pants', pieces = {
+		-- Pants_01
+		{ LEGS .. 'l1_012_pants__jeans_tight\\l1_012_pma_pants__jeans_tight.mesh', 56, CASUAL .. 'l1_012_pants__jeans_tight\\l1_012_mb_pants__jeans_tight.mesh',
+			{ 'leather', 'flames_blue_pink', 'red_dirt', 'leopard', 'camo_dirty', 'jeans_dirty', 'black_red_roses', 'leather_green', 'cyberwar' },
+			'Pants_01', { 'basic_01', 'basic_02', 'basic_03', 'old_01', 'old_02', 'old_03', 'rich_01', 'rich_02', 'rich_03' } } } },
+	{ id = 'tightpants', label = 'Joggers', pieces = {
+		-- Pants_02
+		{ LEGS .. 'l1_034_pants__scavenger\\l1_034_pma_pants__scavenger.mesh', 24, nil,
+			{ 'red_punk', 'purple_TC', 'black_toxic', 'wool_dirt', 'wool_black', 'jeans', 'gold_chequer', 'camo_rich', 'blue_dragon' },
+			'Pants_02', { 'basic_01', 'basic_02', 'basic_03', 'old_01', 'old_02', 'old_03', 'rich_01', 'rich_02', 'rich_03' } } } },
+	{ id = 'skinnyjeans', label = 'Slim pants', pieces = {
+		-- Pants_03
+		{ LEGS .. 'l1_062_pants__jeans\\l1_062_pma_pants__jeans.mesh', 56, nil,
+			{ 'black_punk', 'yellow_animals', 'pink_moxes', 'yellow', 'denim_jeans', 'red_punk', 'silk_gold', 'black_scales', 'rich_rebel' },
+			'Pants_03', { 'basic_01', 'basic_02', 'basic_03', 'old_01', 'old_02', 'old_03', 'rich_01', 'rich_02', 'rich_03' } } } },
+	{ id = 'tightjeans', label = 'Cargo pants', pieces = {
+		-- Pants_04
+		{ LEGS .. 'l1_065_pants__pockets\\l1_065_pma_pants__pockets.mesh', 56, nil, { 'blue_geisha', 'orange', 'blue_yellow', 'black_red_samurai', 'jeans_rugged',
+			'camo_pixel', 'military_dirty', 'navy_beige_roses', 'silver_shiny', 'denim_camo_aqua' },
+			'Pants_04', { 'basic_01', 'basic_02', 'basic_03', 'basic_04', 'old_01', 'old_02', 'old_03', 'rich_01', 'rich_02', 'rich_03' } } } },
+	{ id = 'skinnyleather', label = 'Biker pants', pieces = {
+		-- Pants_05
+		{ LEGS .. 'l1_025_pants__leather\\l1_025_pma_pants__leather.mesh', 56, 'base\\characters\\garment\\gang_maelstrom\\legs\\l1_025_pants__leather\\l1_025_mb_pants__leather.mesh',
+			{ 'green_militech', 'orange_kangtao', 'camo', 'maelstrom', 'yellow_wasp', 'blue_tc' },
+			'Pants_05', { 'basic_01', 'basic_02', 'old_01', 'old_02', 'rich_01', 'rich_02' } } } },
+	{ id = 'tightleather', label = 'Straight pants', pieces = {
+		-- Pants_06
+		{ LEGS .. 'l1_061_pants__chaps_farmer\\l1_061_pma_pants__chaps_farmer.mesh', 56, nil,
+			{ 'moro_flag', 'black_violet_roses', 'leather_old', 'moro_black', 'red', 'black_gray_bronze', 'aquamarine_baige' },
+			'Pants_06', { 'basic_01', 'basic_02', 'old_01', 'old_02', 'old_03', 'rich_01', 'rich_02' } } } },
+}
+-- Only what is switched off is remembered, so that categories a later version adds are on.
+-- At first only the tighter ones are on.
+-- Pants that the scan found in the user's mods: categories like those above, but a piece also has bulge (true, false, or nil if it
+-- comes in one form only), open (its fly is open, so the man shows his penis: such pants are marked NSFW and off at first) and
+-- fits (body, path of the version for it). The rest is on until the user switches it off.
+local modGarments = {}
+local withBulge = true
+-- Pants with an open fly are the other way round: off until the user switches them on, which garmentsOn remembers.
+local garmentsOn = {}
+local garmentsOff, barefoot = { boxer = true, baggies = true, tightjeans = true, skinnyleather = true, tightleather = true }, false
+
+local function allGarments()
+	local all = {}
+	for _, list in ipairs({ GARMENTS, modGarments }) do
+		for _, category in ipairs(list) do all[#all + 1] = category end
+	end
+	return all
+end
+
+local function isGarmentOn(category)
+	if category.nsfw then return garmentsOn[category.id] == true end
+	return not garmentsOff[category.id]
+end
+
+local function setGarment(category, on)
+	if category.nsfw then garmentsOn[category.id] = on or nil else garmentsOff[category.id] = not on or nil end
+end
 
 -- Shown for a few seconds, also without the overlay.
 local message = nil
@@ -39,7 +134,11 @@ local function getBridge()
 	return container and container:Get(SYSTEM)
 end
 
+-- Off unless the user wants to help with a problem: report.txt and history.txt.
+local isLogging = false
+
 local function saveReport()
+	if not isLogging then return end
 	local bridge = getBridge()
 	if not bridge then return end
 	local text = table.concat(bridge:Report(), '\n') .. '\n'
@@ -56,6 +155,7 @@ end
 
 -- Lets a screenshot be matched to the setting it shows. A setting is visible only after the next load.
 local function logChoice(text)
+	if not isLogging then return end
 	local file = io.open('history.txt', 'a')
 	if not file then return end
 	file:write(os.date('%Y-%m-%d %H:%M:%S'), '  selected: ', text, '\n')
@@ -83,15 +183,18 @@ local function trimHistory()
 	file:close()
 end
 
--- What "Scan Mods" found, in the order the script gets it. name, average and big (whether it fits them), lines (for the script).
+-- What the scan found, in the order the script gets it. name, average and big (whether it fits them), lines (for the script).
 -- group and label: where the menu lists it. skin: what the choice of pubic hair is remembered by.
 local bodies = {}
+-- What was found but taken out of the archive again to save space. Only names, for the menu: it cannot be used.
+-- hidden: models that are in the archive but not in the menu.
+local removed = { bodies = {}, models = {}, pants = {}, hidden = {} }
 local OWN_SKIN, GAME_BODY = 'Own skin', "The game's body with another skin"
--- Genital meshes that "Scan Mods" copied: name, path, vertices, size. A model is used erect OR flaccid, never
+-- Genital meshes that the scan copied: name, path, vertices, size. A model is used erect OR flaccid, never
 -- both; a model with neither ticked is not used at all. The game's own meshes can only ever be flaccid.
 local genitals = {}
 local GENITAL_MODES = { 'None', 'Mixed', 'Erect', 'Flaccid' }
--- Checked in the game by eye on 2026-12-29. The ID comes from the shape, so it is the same on every PC. After it the
+-- Checked in the game by eye on 2026-12-29 and 2026-12-30. 'off' is not recommended. The ID comes from the shape, so it is the same on every PC. After it the
 -- variant, if the model has several.
 local RECOMMENDED = {
 	['62fae00e534b9e78'] = 'flaccid', ['57598401e672aa10'] = 'flaccid', ['afa044e601b1e8f9'] = 'flaccid', ['1fda988e270be0b6'] = 'flaccid',
@@ -99,7 +202,9 @@ local RECOMMENDED = {
 	-- GYMFIEND VTK
 	['291a00bfdf94d51e'] = 'flaccid',
 	-- Appearance Menu Mod
-	['5aed22d2d6a62a00'] = 'flaccid', ['b1d8224cee240b6a'] = 'erect', ['c8657b9a7426cfa9'] = 'flaccid', ['04d20314a5a26afa'] = 'flaccid',
+	['5aed22d2d6a62a00'] = 'flaccid', ['04d20314a5a26afa'] = 'flaccid',
+	-- Wrong colours.
+	['b1d8224cee240b6a'] = 'off', ['c8657b9a7426cfa9'] = 'off', ['21db76b714a79878'] = 'off', ['1dad48f8c3a904d0'] = 'off',
 	['b8276345d32d5911'] = 'erect', ['5c05bafcc004753e'] = 'flaccid', ['645eb31abd7237ba'] = 'flaccid', ['fd819e553f096c04'] = 'flaccid',
 	-- Bag of Dicks: regular, large, extra large
 	['bf13edcb7d1ecc09|1'] = 'erect', ['bf13edcb7d1ecc09|2'] = 'erect', ['bf13edcb7d1ecc09|4'] = 'erect', ['bf13edcb7d1ecc09|8'] = 'erect',
@@ -109,22 +214,37 @@ local RECOMMENDED = {
 	['099ffa895d34eade'] = 'flaccid',
 	-- MascV Gens
 	['d7dcc34d84c52122'] = 'flaccid', ['491ae1d3ce36f519'] = 'flaccid',
+	-- Cock Cage For V, Rubber Cocksheath
+	['57accd65dc0521f5'] = 'flaccid', ['7afa3c2f5d3c6566'] = 'flaccid', ['c9691615c7052764'] = 'flaccid',
+	['4f5b3e96a0991081'] = 'erect',
+	-- Naughty Wishes: soft, then the others, normal and smaller
+	['9277ac7c8bc113c5'] = 'flaccid', ['1e9e89cf765260f0'] = 'flaccid',
+	['eb49b6c1f0309965'] = 'erect', ['77d3f4479bbecf51'] = 'erect', ['2ef35aea6382a173'] = 'erect', ['397f66e169e486fe'] = 'erect', ['57750829f12b1b52'] = 'erect',
+	['6af7d2028491de80'] = 'erect', ['7d79619c1347b71b'] = 'erect', ['dbcb5329571f4fc7'] = 'erect', ['cfd614016e1b79b9'] = 'erect', ['5bff00966f06b32b'] = 'erect',
+	-- Morning and Night: they end at the skin with a hard edge, which does not look natural.
+	['51039db2343ded45'] = 'off', ['a9408e2eae6f2f54'] = 'off', ['3efcc5e92176158c'] = 'off', ['9fef4330fe94ec9a'] = 'off', ['281dd3c25864537c'] = 'off',
+	['3f08540b8013ce24'] = 'off', ['519cd416ef9f108d'] = 'off', ['272c0bdb0f6986f9'] = 'off', ['9958f7ed73176e83'] = 'off', ['ae10aef267467f95'] = 'off',
 	-- Clouds nude patch
 	['218b727baaeff9cc'] = 'erect',
 }
-local genitalMode = 1
+local genitalMode = 3
+-- Test of the jiggle: on as soon as the scan has copied the game's dangle skeleton. A scan older than this
+-- version has no such files, and then the switch does nothing.
+local jiggle = true
 local genitalChoice = {}
 local genitalTouched = false
 -- Models that were in the list before, by key, so that those a later scan adds can get their default.
 local knownModels = {}
+-- The same for bodies and skins, by name.
+local knownBodies = {}
 -- The order in the menu, as indexes of genitals: those of one source together.
 local modelOrder = {}
--- Pubic hair that "Scan Mods" fitted: { body path, how its file names begin }. The shapes are skins of the game's mesh.
+-- Pubic hair that the scan fitted: { body path, how its file names begin }. The shapes are skins of the game's mesh.
 local pubicFits = {}
 local PUBIC_MODES = { 'None', 'Some men', 'All men' }
 local PUBIC_SHAPES = { { 'bush', 'Bush' }, { 'landing_strip', 'Landing strip' }, { 'chaplin', 'Chaplin' }, { 'heart', 'Heart' }, { 'lighting_bolt', 'Lightning bolt' } }
 local pubicMode = 1
-local pubicShapes = { bush = true }
+local pubicShapes = { bush = true, landing_strip = true, chaplin = true, heart = true, lighting_bolt = true }
 -- Skins that always have it, by name: true or false once the user has decided, else the default. '' is the game's own skin.
 -- The own skin of a body goes by the name of the body.
 local hairySkins = {}
@@ -151,7 +271,7 @@ end
 -- The choices, kept between game starts. The name '' is the game's own body.
 local chosen = { average = {}, big = {} }
 
--- Nil for models nobody has checked.
+-- 'erect', 'flaccid' or 'off'. Nil for models nobody has checked.
 local function recommended(found)
 	local id = found.key:gsub('^.*\\', ''):gsub('%.mesh', '')
 	return RECOMMENDED[id] or (isTheGameOwn(found) and 'flaccid') or nil
@@ -164,14 +284,58 @@ local function readBodies()
 		local fields = {}
 		for field in (line:gsub('\r$', '') .. '\t'):gmatch('([^\t]*)\t') do fields[#fields + 1] = field end
 		local body = bodies[#bodies]
-		if fields[1] == 'G' then
+		if fields[1] == 'X' then
+			if fields[2] == 'B' then removed.bodies[#removed.bodies + 1] = { name = fields[3], average = true, big = false } end
+			if fields[2] == 'S' then removed.bodies[#removed.bodies + 1] = { name = fields[3], average = fields[4] == '1', big = fields[5] == '1' } end
+			if fields[2] == 'G' then removed.models[#removed.models + 1] = { name = fields[3] } end
+			if fields[2] == 'W' then removed.pants[#removed.pants + 1] = { name = fields[4] } end
+		elseif fields[1] == 'G' then
 			-- tone: the only one it has. part: which variant in the file, 0 for the whole file. key: what the settings remember.
 			local part = tonumber(fields[8]) or 0
 			genitals[#genitals + 1] = { name = fields[2], path = fields[3], vertices = tonumber(fields[4]) or 0, size = fields[5] or '', fewTones = fields[6] == '1',
-				-- direct: a path of the mod itself, for a model that cannot be copied.
-				direct = fields[9] or '', tone = fields[7] or '', part = part, key = part > 0 and fields[3] .. '|' .. part or fields[3] }
+				-- direct: a path of the mod itself, for a model that cannot be copied. dangle: the copy that keeps the joints.
+				direct = fields[9] or '', tone = fields[7] or '', part = part, dangle = fields[10] or '',
+				-- colours: its skins for the six plain tones, if it calls them something else.
+				colours = fields[11] or '',
+				key = part > 0 and fields[3] .. '|' .. part or fields[3] }
 			-- The game's own models with a single skin tone look wrong on everyone. Filtered here, so that it needs no new scan.
-			if isTheGameOwn(genitals[#genitals]) and genitals[#genitals].fewTones then genitals[#genitals] = nil end
+			if isTheGameOwn(genitals[#genitals]) and genitals[#genitals].fewTones then
+				removed.hidden[#removed.hidden + 1] = fields[3]
+				genitals[#genitals] = nil
+			end
+		elseif fields[1] == 'W' and fields[7] then
+			local category
+			for _, known in ipairs(modGarments) do if known.id == fields[2] then category = known end end
+			if not category then
+				category = { id = fields[2], label = fields[3], pieces = {} }
+				modGarments[#modGarments + 1] = category
+			end
+			local colours = {}
+			for colour in fields[7]:gmatch('[^,]+') do colours[#colours + 1] = colour end
+			local bulge = nil
+			if fields[6] ~= '' then bulge = fields[6] == '1' end
+			local open = fields[8] == '1'
+			category.pieces[#category.pieces + 1] = { fields[5], 0, nil, colours, fields[4], isFromMod = true, bulge = bulge, open = open, fits = {} }
+			-- Pants with an open fly: the man keeps his share, but shows his penis. NSFW, so off at first.
+			if open then category.nsfw = true end
+		elseif fields[1] == 'V' and fields[4] then
+			for _, category in ipairs(modGarments) do
+				for _, piece in ipairs(category.pieces) do
+					if piece[1] == fields[2] then piece.fits[#piece.fits + 1] = { fields[3], fields[4] } end
+				end
+			end
+		elseif fields[1] == 'K' then
+			-- A copy the scan fitted to one of the two big bodies: the model, the body, the copy and its jiggle copy.
+			for _, found in ipairs(genitals) do
+				if found.path == fields[2] then
+					local which = fields[3]:find('mb_boxer') and 2 or 1
+					found.big = found.big or { '', '' }
+					found.big[which] = fields[4]
+					found.bigDangle = found.bigDangle or { '', '' }
+					found.bigDangle[which] = fields[5] or ''
+					-- No break: the variants of one file are separate models with the same path.
+				end
+			end
 		elseif fields[1] == 'H' then
 			pubicFits[#pubicFits + 1] = { fields[2], fields[3] }
 		elseif fields[1] == 'B' or fields[1] == 'S' then
@@ -220,8 +384,21 @@ local function sortModels()
 	end
 end
 
+-- Saved outfits by look: what the script said the man got, in the order of KeepOutfit and KeepGarment. Kept between game starts.
+local kept = {}
+
+-- The bodies and models have to be there already.
+local function sendOutfits(bridge)
+	bridge:ClearOutfits()
+	for look, outfit in pairs(kept) do
+		bridge:KeepOutfit(CName.new(look), tonumber(outfit[1]) or 0, outfit[2], outfit[3], tonumber(outfit[4]) or 0, outfit[5], outfit[6] == '1')
+		if outfit[7] then bridge:KeepGarment(outfit[7], outfit[8], tonumber(outfit[9]) or 0, tonumber(outfit[10]) or 0, outfit[11] == '1', outfit[12] == '1') end
+	end
+end
+
 -- After the bodies, the choice of them and the models: the script loads the files these need.
 local function sendPubicHair(bridge)
+	sendOutfits(bridge)
 	bridge:ClearPubicHair()
 	for _, fit in ipairs(pubicFits) do bridge:AddPubicFit(fit[1], fit[2]) end
 	for _, shape in ipairs(PUBIC_SHAPES) do
@@ -236,8 +413,11 @@ end
 
 local function sendGenitals(bridge)
 	bridge:ClearGenitals()
+	bridge:SetJiggle(jiggle)
 	for index, found in ipairs(genitals) do
-		bridge:AddGenital(found.direct ~= '' and found.direct or found.path, found.vertices, found.part, found.tone, found.path:match('[^\\]+$'))
+		bridge:AddGenital(found.direct ~= '' and found.direct or found.path, found.vertices, found.part, found.tone, found.path:match('[^\\]+$'), found.dangle or '',
+			(found.big or { '', '' })[1], (found.big or { '', '' })[2], (found.bigDangle or { '', '' })[1], (found.bigDangle or { '', '' })[2])
+		for skin in found.colours:gmatch('[^,]+') do bridge:AddGenitalSkin(index - 1, skin) end
 		local kind = genitalChoice[found.key]
 		if kind then bridge:MarkGenital(index - 1, kind) end
 	end
@@ -268,7 +448,37 @@ local function sendBodies(bridge)
 	sendPubicHair(bridge)
 end
 
-local clothing, range = 0, 40
+local function sendGarments(bridge)
+	bridge:ClearGarments()
+	bridge:SetBarefoot(barefoot)
+	local worn = {}
+	for _, outfit in pairs(kept) do if outfit[7] then worn[outfit[7]] = true end end
+	for index, category in ipairs(allGarments()) do
+		for _, piece in ipairs(isGarmentOn(category) and category.pieces or {}) do
+			if piece.bulge == nil or piece.bulge == withBulge then
+				local path, hides, bigPath, colours = piece[1], piece[2], piece[3], piece[4]
+				for _, colour in ipairs(colours) do
+					local name, parts = colour, 0
+					if type(colour) == 'table' then name, parts = colour[1], colour[2] end
+					bridge:AddGarment(index, path, name, parts, hides, false, piece.open or false)
+					-- The parts are numbered differently there, so all of them are shown.
+					if bigPath then bridge:AddGarment(index, bigPath, name, 0, hides, true, piece.open or false) end
+				end
+				worn[path] = true
+			end
+		end
+	end
+	-- Saved outfits need the versions for other bodies too, even if the pants are not ticked any more.
+	for _, category in ipairs(allGarments()) do
+		for _, piece in ipairs(category.pieces) do
+			if worn[piece[1]] then
+				for _, fit in ipairs(piece.fits or {}) do bridge:AddGarmentFit(piece[1], fit[1], fit[2]) end
+			end
+		end
+	end
+end
+
+local range = 30
 
 local function readSettings()
 	local file = io.open('settings.txt', 'r')
@@ -276,13 +486,33 @@ local function readSettings()
 	for line in file:lines() do
 		local key, value = line:match('^(%w+)=(.*)$')
 		if chosen[key] then chosen[key][value] = true end
-		if key == 'clothing' then clothing = tonumber(value) or clothing end
+		-- Up to 1.0.1 there was one choice for all men: 0 unchanged, 1 topless, 2 boxer shorts, 3 naked.
+		if key == 'clothing' then
+			local index = tonumber(value)
+			shares = { index == 1 and 100 or 0, index == 2 and 100 or 0, index == 3 and 100 or 0, 0 }
+			shares[UNALTERED] = 100 - shares[1] - shares[2] - shares[3]
+		end
+		if key == 'shares' then
+			local topless, sexy, naked = value:match('^(%d+),(%d+),(%d+)$')
+			if topless and topless + sexy + naked <= 100 then
+				shares = { tonumber(topless), tonumber(sexy), tonumber(naked), 100 - topless - sexy - naked }
+			end
+		end
+		-- Written before the list, so that the default does not come back.
+		if key == 'clothesset' then garmentsOff = {} end
+		if key == 'clothesoff' then garmentsOff[value] = true end
+		if key == 'clotheson' then garmentsOn[value] = true end
+		if key == 'logging' then isLogging = value == '1' end
+		if key == 'barefoot' then barefoot = value == '1' end
+		if key == 'bulge' then withBulge = value == '1' end
 		if key == 'range' then range = tonumber(value) or range end
 		if key == 'genitalmode' then genitalMode = tonumber(value) or genitalMode end
+		if key == 'jiggle' then jiggle = value == '1' end
 		if key == 'genitalsset' then genitalTouched = true end
 		if key == 'knownmodel' then knownModels[value] = true end
+		if key == 'knownbody' then knownBodies[value] = true end
 		if key == 'pubicmode' then
-			-- Written together with the shapes, so the default one does not come back.
+			-- Written together with the shapes, so the default ones do not come back.
 			pubicMode, pubicShapes = tonumber(value) or pubicMode, {}
 		end
 		if key == 'pubicshape' then pubicShapes[value] = true end
@@ -317,7 +547,10 @@ local function defaultGenitals()
 	local hasNew = false
 	for _, found in ipairs(genitals) do
 		local isNew = not knownModels[found.key]
-		if not genitalTouched or (isNew and addsNew and not genitalChoice[found.key]) then genitalChoice[found.key] = recommended(found) end
+		if not genitalTouched or (isNew and addsNew and not genitalChoice[found.key]) then
+			local kind = recommended(found)
+			genitalChoice[found.key] = kind ~= 'off' and kind or nil
+		end
 		if isNew then knownModels[found.key], hasNew = true, true end
 	end
 	if next(genitalChoice) then genitalTouched = true end
@@ -333,10 +566,39 @@ local function countChosen(kind)
 	return count
 end
 
+-- At first everything the scan found is ticked. What a later scan adds is ticked too, as long as the user has not unticked anything:
+-- somebody who has picked a few wants no others. Returns true if the settings have to be saved.
+local function defaultBodies()
+	local hasNew = false
+	for kind, names in pairs(chosen) do
+		-- Older settings do not say what was there, but a choice in them stays.
+		local count = countChosen(kind)
+		local takesNew = next(knownBodies) ~= nil or count == 0
+		for _, body in ipairs(bodies) do
+			if body[kind] and knownBodies[body.name] and not names[body.name] then takesNew = false end
+		end
+		for _, body in ipairs(bodies) do
+			if takesNew and body[kind] and not knownBodies[body.name] then
+				names[body.name] = true
+				-- The game's own was only ticked because there was nothing else.
+				if count == 0 then names[''] = nil end
+			end
+		end
+	end
+	for _, body in ipairs(bodies) do
+		if not knownBodies[body.name] then knownBodies[body.name], hasNew = true, true end
+	end
+	return hasNew
+end
+
 local function writeSettings()
 	local file = io.open('settings.txt', 'w')
 	if not file then return end
-	file:write('clothing=', clothing, '\nrange=', range, '\ngenitalmode=', genitalMode, '\n')
+	file:write('shares=', table.concat(shares, ',', 1, 3), '\nrange=', range, '\ngenitalmode=', genitalMode, '\njiggle=', jiggle and '1' or '0', '\nbarefoot=', barefoot and '1' or '0', '\n')
+	file:write('logging=', isLogging and '1' or '0', '\n')
+	file:write('bulge=', withBulge and '1' or '0', '\nclothesset=1\n')
+	for id in pairs(garmentsOff) do file:write('clothesoff=', id, '\n') end
+	for id in pairs(garmentsOn) do file:write('clotheson=', id, '\n') end
 	for kind, names in pairs(chosen) do
 		for name in pairs(names) do file:write(kind, '=', name, '\n') end
 	end
@@ -350,6 +612,7 @@ local function writeSettings()
 		for path, kind in pairs(genitalChoice) do file:write(kind, '=', path, '\n') end
 	end
 	for path in pairs(knownModels) do file:write('knownmodel=', path, '\n') end
+	for name in pairs(knownBodies) do file:write('knownbody=', name, '\n') end
 	file:close()
 end
 
@@ -366,7 +629,7 @@ local function readExcluded()
 end
 
 -- Below 20 the game's own distance applies.
-local NEAR, FAR = 19, 50
+local NEAR, FAR = 19, 75
 local loggedRange = nil
 
 local function writeExcluded()
@@ -379,9 +642,33 @@ local function writeExcluded()
 	file:close()
 end
 
+-- One line per look, the fields separated by tabs.
+local function readOutfits()
+	local file = io.open('outfits.txt', 'r')
+	if not file then return end
+	for line in file:lines() do
+		local fields = {}
+		for field in (line:gsub('\r$', '') .. '\t'):gmatch('([^\t]*)\t') do fields[#fields + 1] = field end
+		local look = table.remove(fields, 1)
+		if look ~= '' and (#fields == 6 or #fields == 12) then kept[look] = fields end
+	end
+	file:close()
+end
+
+local function writeOutfits()
+	local file = io.open('outfits.txt', 'w')
+	if not file then
+		showMessage('Cannot write outfits.txt')
+		return
+	end
+	for look, outfit in pairs(kept) do file:write(look, '\t', table.concat(outfit, '\t'), '\n') end
+	file:close()
+end
+
 local function sendAll(bridge)
 	sendBodies(bridge)
-	bridge:SetClothing(clothing)
+	sendGarments(bridge)
+	bridge:SetShares(shares[1], shares[2], shares[3])
 	bridge:SetRange(range)
 	for look in pairs(excluded) do bridge:SetExcluded(CName.new(look), true) end
 	sent = true
@@ -411,11 +698,33 @@ local function describeGenital(index)
 	return text .. ', ' .. (genitalChoice[found.key] or 'no longer used')
 end
 
+-- The trousers a man wears, as lines for the window. For those from the list the name of V's item, for others the file.
+local function describeGarment(path, colour)
+	for _, category in ipairs(allGarments()) do
+		for _, piece in ipairs(category.pieces) do
+			local isFitted = false
+			for _, fit in ipairs(piece.fits or {}) do isFitted = isFitted or fit[2] == path end
+			if piece.isFromMod and (piece[1] == path or isFitted) then
+				return { 'Pants', piece[5] .. ', ' .. colour .. (piece.bulge and ', with bulge' or '') .. (piece.open and ', open fly' or '') .. (isFitted and ', version for his body' or '') },
+					{ 'Category', category.label }
+			end
+			if piece[1] == path or piece[3] == path then
+				local item = piece[5]
+				for index, known in ipairs(piece[4]) do
+					if (type(known) == 'table' and known[1] or known) == colour then item = item .. '_' .. piece[6][index] end
+				end
+				return { 'Pants', item .. ', ' .. colour }, { 'Category', category.label }
+			end
+		end
+	end
+	return { 'Pants', 'his own: ' .. (path:match('[^\\]+$') or path) .. ', ' .. colour }
+end
+
 -- What the note and the information window show: a list of {label, text}.
 local function describe(bridge, man)
 	local info = man and bridge:Info(man) or {}
 	if #info == 0 then return nil end
-	local look, record, name, kind, tone, original, reason, genital, pubic = unpack(info)
+	local look, record, name, kind, tone, original, reason, genital, pubic, trousers, colour = unpack(info)
 	local body, skin = "the game's own", "the game's own"
 	if kind == 'skin' then skin = name end
 	if kind == 'body' then
@@ -423,7 +732,13 @@ local function describe(bridge, man)
 		if not body then body, skin = name, 'comes with the body' end
 	end
 	local lines = { { 'Body', body }, { 'Skin', skin }, { 'Skin tone', tone ~= '' and tone or 'unknown' }, { 'Penis', describeGenital(tonumber(genital)) }, { 'Look', look }, { 'Record', record } }
+	if kept[look] then lines[#lines + 1] = { 'Outfit', 'saved' } end
 	if pubic and pubic ~= '' then lines[#lines + 1] = { 'Pubic hair', (pubic:gsub('_', ' '):gsub('lighting', 'lightning')) } end
+	if trousers and trousers ~= '' then
+		local pants, category = describeGarment(trousers, colour)
+		table.insert(lines, 4, pants)
+		if category then table.insert(lines, 5, category) end
+	end
 	if original ~= '' then lines[#lines + 1] = { 'Original mesh', original:match('[^\\]+$') } end
 	if reason ~= '' then lines[#lines + 1] = { 'Left alone', reason } end
 	return lines
@@ -774,47 +1089,173 @@ local function toggleExcluded()
 	enqueueNearby(bridge, { [look] = true })
 end
 
--- What "Scan Mods" wrote about its last run: date, program (its folder), folders (searched), notes (what it left out and why).
-local lastScan = nil
+-- outfit: nil to release it. SetShares comes last, because it loads the files.
+local function setOutfit(bridge, look, outfit)
+	kept[look] = outfit
+	writeOutfits()
+	sendPubicHair(bridge)
+	sendGarments(bridge)
+	bridge:SetShares(shares[1], shares[2], shares[3])
+	logChoice((outfit and 'outfit saved: ' or 'outfit released: ') .. look .. (outfit and ' | ' .. table.concat(outfit, ' | ') or ''))
+end
 
-local function readLastScan()
-	lastScan = { folders = {}, notes = {} }
-	local file = io.open('body_finder/last search.txt', 'r')
+local function toggleOutfit()
+	hideInfo()
+	local bridge, man = getBridge(), target()
+	if not bridge or not man then return showMessage('Nobody in the crosshair') end
+	local job = running[tostring(man:GetEntityID().hash)]
+	local look = job and job.look or man:GetCurrentAppearanceName().value
+	if kept[look] then
+		setOutfit(bridge, look, nil)
+		return showMessage('Outfit released: ' .. look .. '\nHe gets a random one when he appears again.')
+	end
+	if excluded[look] then return showMessage('This look is blocked, so there is no outfit to save: ' .. look) end
+	local outfit = {}
+	for index, field in ipairs(bridge:OutfitOf(man, CName.new(look))) do outfit[index] = field end
+	if #outfit == 0 then return showMessage('The mod did not change this person, so there is no outfit to save.') end
+	setOutfit(bridge, look, outfit)
+	showMessage('Outfit saved: ' .. look)
+end
+
+-- The scanner is a DLL for RED4ext and a download of its own. The two talk through files in this folder: "scan request.txt" from
+-- here, "scan status.txt" from there. One table, because Lua allows only 200 local names in a file.
+local Scanner = { status = {}, found = {}, folders = {}, off = {}, typed = '', quiet = 0, wait = 0, age = 0, isSeen = false }
+
+function Scanner.send(lines)
+	-- os.rename does not replace files, and the DLL deletes a request when it has read it.
+	local pending = io.open('scan request.txt', 'r')
+	if pending then pending:close() return false end
+	local file = io.open('scan request.new', 'w')
+	if not file then return false end
+	file:write(table.concat(lines, '\n') .. '\n')
+	file:close()
+	return os.rename('scan request.new', 'scan request.txt') and true or false
+end
+
+-- Nothing was ever found. The game's own penis models count, so this is only so before the first scan.
+function Scanner.isNeeded() return #bodies + #genitals + #removed.bodies + #removed.models == 0 end
+
+function Scanner.isAlive() return Scanner.isSeen and Scanner.quiet < 5 end
+
+-- Between the request and the first status that belongs to it, it counts as scanning, too.
+function Scanner.isBusy() return Scanner.status.phase == 'scanning' or Scanner.id ~= nil and Scanner.status.id ~= Scanner.id end
+
+function Scanner.update(delta)
+	-- After a long frame, such as loading a save, the DLL gets time to answer.
+	Scanner.quiet, Scanner.wait = Scanner.quiet + math.min(delta, 0.5), Scanner.wait - delta
+	Scanner.age = Scanner.age + math.min(delta, 0.5)
+	if Scanner.wait > 0 then return end
+	Scanner.wait = 0.5
+	local file = io.open('scan status.txt', 'r')
+	if not file then return end
+	local status, found = {}, {}
+	for line in file:lines() do
+		local key, value = line:match('^(%w+)=([^\r]*)')
+		if key == 'found' then
+			local manager, path = value:match('^(.-)\t(.+)$')
+			if path then found[#found + 1] = { path = path, manager = manager } end
+		elseif key then
+			status[key] = value
+		end
+	end
+	file:close()
+	if not status.beat then return end
+	-- The first one may be left from an earlier session. Only a change shows that the DLL is there.
+	if Scanner.status.beat and status.beat ~= Scanner.status.beat then Scanner.isSeen, Scanner.quiet = true, 0 end
+	Scanner.status, Scanner.found = status, found
+end
+
+-- Folders the user added, and those of a mod manager he does not want.
+function Scanner.read()
+	local file = io.open('scan folders.txt', 'r')
 	if not file then return end
 	for line in file:lines() do
-		line = line:gsub('\r$', '')
-		local key, value = line:match('^(%u%l+): (.*)$')
-		if key == 'Date' then
-			lastScan.date = value
-		elseif key == 'Program' then
-			lastScan.program = value
-		elseif key == 'Folder' then
-			lastScan.folders[#lastScan.folders + 1] = value
-		elseif line:match('^  Skipped') or line:match('^  No mod for the game in') or line:match('could not be unpacked completely') or line:match('^  Folder is gone') or line:match('^  No pubic hair') then
-			lastScan.notes[#lastScan.notes + 1] = line:match('^%s*(.*)$')
-		elseif line:match('^      %S') and #lastScan.notes > 0 and lastScan.notes[#lastScan.notes]:match('such as$') then
-			lastScan.notes[#lastScan.notes] = lastScan.notes[#lastScan.notes] .. ' ' .. line:match('^%s*(.*)$')
-		end
+		local key, path = line:match('^(%l+)=([^\r]+)')
+		if key == 'add' then Scanner.folders[#Scanner.folders + 1] = path elseif key == 'off' then Scanner.off[path] = true end
 	end
 	file:close()
 end
 
+function Scanner.save()
+	local file = io.open('scan folders.txt', 'w')
+	if not file then return end
+	for _, path in ipairs(Scanner.folders) do file:write('add=' .. path .. '\n') end
+	for path in pairs(Scanner.off) do file:write('off=' .. path .. '\n') end
+	file:close()
+end
+
+-- Each folder once: { path, manager or nil }.
+function Scanner.offered()
+	local all, known = {}, {}
+	for _, folder in ipairs(Scanner.found) do all[#all + 1] = folder known[folder.path:lower()] = true end
+	for _, path in ipairs(Scanner.folders) do if not known[path:lower()] then all[#all + 1] = { path = path } end end
+	return all
+end
+
+function Scanner.ask(task, details)
+	Scanner.count = (Scanner.count or 0) + 1
+	local id = os.time() .. '-' .. Scanner.count
+	local lines = { task, 'id=' .. id }
+	for _, line in ipairs(details) do lines[#lines + 1] = line end
+	if Scanner.send(lines) then Scanner.id = id end
+end
+
+function Scanner.start()
+	local lines = {}
+	for _, folder in ipairs(Scanner.offered()) do if not Scanner.off[folder.path] then lines[#lines + 1] = 'folder=' .. folder.path end end
+	Scanner.ask('scan', lines)
+end
+
+-- What stays when the archive is made smaller: everything that is ticked, for any men, and what saved outfits need. Returns the lines
+-- for the request, and how many bodies, models and types of pants would go.
+function Scanner.ticked()
+	local lines, gone, saved = {}, { 0, 0, 0 }, {}
+	for _, outfit in pairs(kept) do
+		saved['body ' .. (outfit[2] or '')], saved['model ' .. (outfit[3] or '')], saved['pants ' .. (outfit[7] or '')] = true, true, true
+	end
+	for _, body in ipairs(bodies) do
+		if body.average and chosen.average[body.name] or body.big and chosen.big[body.name] or saved['body ' .. body.name] then
+			lines[#lines + 1] = 'body=' .. body.name
+		else gone[1] = gone[1] + 1 end
+	end
+	-- Small, and nobody could tell why they are listed as removed.
+	for _, path in ipairs(removed.hidden) do lines[#lines + 1] = 'model=' .. path end
+	-- The variants of one file stay or go together.
+	local stays = {}
+	for _, found in ipairs(genitals) do
+		if not stays[found.path] and (genitalChoice[found.key] or saved['model ' .. (found.path:match('[^\\]+$') or '')]) then
+			stays[found.path] = true
+			lines[#lines + 1] = 'model=' .. found.path
+		end
+	end
+	for _, found in ipairs(genitals) do if not stays[found.path] then gone[2] = gone[2] + 1 end end
+	for _, category in ipairs(modGarments) do
+		local isUsed = isGarmentOn(category)
+		for _, piece in ipairs(category.pieces) do isUsed = isUsed or saved['pants ' .. piece[1]] end
+		if isUsed then lines[#lines + 1] = 'pants=' .. category.id else gone[3] = gone[3] + 1 end
+	end
+	return lines, gone
+end
+
 registerForEvent('onInit', function()
+	Scanner.read()
 	readVersion()
 	readBodies()
-	readLastScan()
 	sortModels()
 	readSettings()
 	trimHistory()
 	-- Before the game's own bodies are switched on below: that is not the user's choice and must not be saved here.
-	if defaultGenitals() then writeSettings() end
+	local hasNewModels, hasNewBodies = defaultGenitals(), defaultBodies()
+	if hasNewModels or hasNewBodies then writeSettings() end
 	for kind, names in pairs(chosen) do
 		if countChosen(kind) == 0 then names[''] = true end
 	end
 	readExcluded()
+	readOutfits()
 end)
 registerHotkey('exclude_look', 'Block or unblock the look of the man in the crosshair', toggleExcluded)
 
+registerHotkey('keep_outfit', 'Save or release the outfit of the man in the crosshair', toggleOutfit)
 registerHotkey('show_info', 'Pause and show the body of the man in the crosshair (again to continue)', toggleInfo)
 registerHotkey('apply_all', 'Apply the current settings to all men nearby', applyToAll)
 -- The name is from the test version, so the key stays assigned.
@@ -830,6 +1271,7 @@ registerForEvent('onUpdate', function(delta)
 	end
 	-- After loading, everyone is built with the current settings.
 	if isDirty and not isInGame() then isDirty = false end
+	Scanner.update(delta)
 	checkLifted()
 	updateRebuilds(delta)
 	if message then
@@ -853,6 +1295,7 @@ registerForEvent('onOverlayOpen', function()
 end)
 registerForEvent('onOverlayClose', function()
 	overlayOpen = false
+	if dragged then saveShares() end
 	-- Once, and not for every step while the slider moves.
 	if loggedRange and range ~= loggedRange then
 		logChoice('distance: ' .. range)
@@ -861,11 +1304,19 @@ registerForEvent('onOverlayClose', function()
 	loggedRange = range
 end)
 
--- isNaked: it only shows on naked men, so nobody nearby looks outdated while there are none.
-local function changed(text, isNaked)
+-- Naked men, and those in pants with an open fly.
+local function anyoneShowsPenis()
+	if shares[NAKED] > 0 then return true end
+	if shares[SEXY] == 0 then return false end
+	for _, category in ipairs(modGarments) do if category.nsfw and isGarmentOn(category) then return true end end
+	return false
+end
+
+-- isVisible: false if the change does not show on anyone at the moment, so that nobody nearby looks outdated.
+local function changed(text, isVisible)
 	writeSettings()
 	logChoice(text)
-	if not isNaked or clothing == 3 then isDirty = true end
+	if isVisible ~= false then isDirty = true end
 end
 
 -- Returns the new index if another one was chosen. The first index is 0.
@@ -919,52 +1370,269 @@ local function drawEntry(bridge, kind, label, name, index, right)
 	chooseEntries(bridge, kind, { { name = name, index = index } }, on)
 end
 
-local function drawSteps()
-	ImGui.TextWrapped('1. Close the game.')
-	ImGui.TextWrapped('2. In the game folder, open bin\\x64\\plugins\\cyber_engine_tweaks\\mods\\spicy_male_npc_remix.')
-	ImGui.TextWrapped('3. Start "Scan Mods.bat". It suggests the staging folder of Vortex or Mod Organizer 2.')
-	if lastScan and lastScan.program then
-		if ImGui.Button('Copy the path of this folder') then ImGui.SetClipboardText(lastScan.program) end
-		hint(lastScan.program)
-	end
-	note('Why the staging folder? Many body and skin mods replace the same files, so only one of them can be active in the game. '
-		.. 'This mod can use all of them at the same time, also those that are not active.')
-	note('Mods that are installed in the game are searched as well. Put other downloads into "Put body mods here".')
+function Scanner.drawProgress()
+	local status = Scanner.status
+	local current, total = tonumber(status.current) or 0, tonumber(status.total) or 0
+	local isStarted = status.id == Scanner.id or not Scanner.id
+	local stage = isStarted and status.stage ~= '' and status.stage or 'Starting'
+	ImGui.ProgressBar(isStarted and total > 0 and math.min(current / total, 1) or 0, 26 * ImGui.GetFontSize(), 0, stage)
+	ImGui.SameLine()
+	if ImGui.Button('Cancel##scan') then Scanner.send({ 'cancel' }) end
+	if isStarted and status.last and status.last ~= '' then note(status.last) end
+	note('You can keep playing. Nothing changes until you restart the game.')
 end
 
-local function setClothing(bridge, choice)
-	clothing = choice
-	bridge:SetClothing(choice)
-	changed('clothes: ' .. CLOTHING[choice + 1])
+function Scanner.drawResult()
+	local status = Scanner.status
+	local isShrink = status.task == 'shrink'
+	if status.phase == 'failed' then
+		warn((isShrink and 'The archive could not be made smaller: ' or 'The scan failed: ') .. (status.message or ''))
+	elseif status.phase == 'cancelled' then
+		note('Cancelled. Everything is as it was before.')
+	elseif status.phase == 'done' and (status.message or ''):match('^nothing') then
+		warn('Nothing was found in these folders. Everything is as it was before.')
+	end
+	if status.next == '1' then
+		colored(ACCENT, (isShrink and 'The smaller archive' or 'The new scan') .. ' is ready. Restart the game to use it.')
+	end
+	if (status.installed or ''):match('^failed') then warn('The last result could not be installed when the game started: ' .. status.installed:gsub('^failed: ', '')) end
 end
 
--- Clothes are made for the game's own body. A skin alone does not change the shape.
-local function drawClothesWarning(bridge)
-	if clothing ~= 0 then return end
-	local hasOtherShape = false
-	for _, body in ipairs(bodies) do
-		if body.average and body.group ~= GAME_BODY and chosen.average[body.name] then hasOtherShape = true end
+function Scanner.drawFolders()
+	note('Folders containing unpacked mods (staging folders).')
+	local offered = Scanner.offered()
+	for index, folder in ipairs(offered) do
+		local on, pressed = ImGui.Checkbox(folder.path .. (folder.manager and '  (' .. folder.manager .. ')' or '') .. '##folder' .. index, not Scanner.off[folder.path])
+		if pressed then Scanner.off[folder.path] = not on or nil Scanner.save() end
+		if not folder.manager then
+			ImGui.SameLine()
+			if ImGui.SmallButton('Remove##folder' .. index) then
+				for place, path in ipairs(Scanner.folders) do if path == folder.path then table.remove(Scanner.folders, place) break end end
+				Scanner.off[folder.path] = nil
+				Scanner.save()
+			end
+		end
 	end
-	if not hasOtherShape then return end
-	warn("Clothes are made for the game's own body. The bodies you have chosen can poke through them. \"Topless\" or less is recommended.")
-	if ImGui.Button('Switch to "Topless"') then setClothing(bridge, 1) end
+	if #offered == 0 then note('No staging folder of Vortex or Mod Organizer 2 was found. Type its path here:') end
+	ImGui.SetNextItemWidth(26 * ImGui.GetFontSize())
+	Scanner.typed = ImGui.InputText('##newfolder', Scanner.typed, 400)
+	ImGui.SameLine()
+	local path = Scanner.typed:gsub('^[%s"]+', ''):gsub('[%s"]+$', '')
+	if ImGui.Button('Add folder') and path ~= '' then
+		Scanner.folders[#Scanner.folders + 1] = path
+		Scanner.typed = ''
+		Scanner.save()
+	end
+end
+
+local NOT_SCANNED = 'Nothing found yet. Scan your mods first, in the tab "Settings".'
+
+function Scanner.drawMissing()
+	-- It takes a moment until the first sign of life.
+	if Scanner.age < 5 then return note('Looking for the scanner ...') end
+	warn('The scanner is not running. It is a download of its own: install "Spicy Male NPC Scanner" and RED4ext, then restart the game.')
+end
+
+local SCAN_HINT = 'Takes about half a minute on a fast PC, and longer on others.\nThe game may run less smoothly during that time.'
+
+function Scanner.drawAgain()
+	if ImGui.Button('Scan again##section') then Scanner.start() end
+	hint(SCAN_HINT)
+end
+
+-- For the first scan: nobody should have to look for it.
+function Scanner.drawBigButton()
+	local width, height = 16 * ImGui.GetFontSize(), 3 * ImGui.GetFontSize()
+	local room = ImGui.GetContentRegionAvail()
 	ImGui.Spacing()
+	ImGui.SetCursorPosX(ImGui.GetCursorPosX() + math.max(0, (room - width) / 2))
+	ImGui.PushStyleColor(ImGuiCol.Button, 0.95, 0.52, 0.08, 1)
+	ImGui.PushStyleColor(ImGuiCol.ButtonHovered, 1.0, 0.63, 0.20, 1)
+	ImGui.PushStyleColor(ImGuiCol.ButtonActive, 0.80, 0.42, 0.05, 1)
+	ImGui.PushStyleColor(ImGuiCol.Text, 0.08, 0.05, 0.02, 1)
+	ImGui.SetWindowFontScale(1.6)
+	local pressed = ImGui.Button('Scan now##section', width, height)
+	ImGui.SetWindowFontScale(1)
+	ImGui.PopStyleColor(4)
+	hint(SCAN_HINT)
+	ImGui.Spacing()
+	if pressed then Scanner.start() end
+end
+
+-- Above everything else until the first scan is installed: without it, most of the mod does nothing.
+function Scanner.drawBanner(place)
+	if not Scanner.isNeeded() then return end
+	local isAlive = Scanner.isAlive()
+	local isReady = isAlive and Scanner.status.next == '1' and not Scanner.isBusy()
+	ImGui.Spacing()
+	ImGui.SetWindowFontScale(1.6)
+	if isReady then warn('Restart the game to finish the scan')
+	elseif isAlive and Scanner.isBusy() then warn('Scanning your mods ...')
+	elseif isAlive or Scanner.age < 5 then warn('Your mods have not been scanned yet')
+	else warn('The scanner is missing') end
+	ImGui.SetWindowFontScale(1)
+	if not isReady then
+		ImGui.TextWrapped('Without a scan this mod only works in a very limited way: men can undress and wear pants of the game, and that is all. '
+			.. 'There are no alternative bodies or skins, no pubic hair and no penis models.')
+	end
+	ImGui.Spacing()
+	if not isAlive then
+		Scanner.drawMissing()
+	elseif isReady then
+		note('All bodies and skins it found are switched on at first. You can change that in the other tabs.')
+	elseif not Scanner.isBusy() then
+		colored(ACCENT, 'Start the scan ' .. place)
+	end
+	ImGui.Spacing()
+	ImGui.Separator()
+end
+
+-- Takes out of the archive what is not ticked. Asks first, because only a new scan brings it back.
+function Scanner.drawShrink()
+	local size = tonumber(Scanner.status.size) or 0
+	if size == 0 or Scanner.status.next == '1' then return end
+	local lines, gone = Scanner.ticked()
+	ImGui.Spacing()
+	ImGui.Text('Size of the copies: ' .. size .. ' MB')
+	if gone[1] + gone[2] + gone[3] == 0 then
+		Scanner.isAsking = false
+		return note('To save disk space, untick what you do not want in the other tabs. Then it can be removed from the copies here.')
+	end
+	if not Scanner.isAsking then
+		if ImGui.Button('Remove what is not ticked') then Scanner.isAsking = true end
+		hint('Saves disk space. It does not make the game faster.')
+		return
+	end
+	warn(('Remove from the copies: %d bodies and skins, %d penis models, %d types of pants? Your mods are not changed. To get them back, scan again.'):format(gone[1], gone[2], gone[3]))
+	if ImGui.Button('Yes, remove them##shrink') then
+		Scanner.isAsking = false
+		Scanner.ask('shrink', lines)
+	end
+	ImGui.SameLine()
+	if ImGui.Button('No##shrink') then Scanner.isAsking = false end
+end
+
+-- Below the lists in the other tabs. kind: only those for these men.
+function Scanner.drawRemoved(list, id, kind)
+	local names = {}
+	for _, entry in ipairs(list) do if not kind or entry[kind] then names[#names + 1] = entry.name end end
+	if #names == 0 or not ImGui.CollapsingHeader('Removed to save space  (' .. #names .. ')###removed' .. id) then return end
+	note('These are not in the copies any more. To get them back, scan again at the end of the tab "Settings".')
+	for _, name in ipairs(names) do ImGui.TextDisabled(name) end
+end
+
+-- At the end of the tab "Settings", with room above, because it is no setting for the men.
+function Scanner.drawSection()
+	for _ = 1, 4 do ImGui.Spacing() end
+	ImGui.SetWindowFontScale(1.2)
+	heading('Scanning for available and usable mods')
+	ImGui.SetWindowFontScale(1)
+	local isFirst, isAlive = Scanner.isNeeded(), Scanner.isAlive()
+	if isFirst then
+		-- The banner says the rest.
+		if not isAlive then return note('Nothing has been scanned yet, see above.') end
+		if Scanner.isBusy() then return Scanner.drawProgress() end
+		Scanner.drawResult()
+		if Scanner.status.next == '1' then Scanner.drawAgain() else Scanner.drawBigButton() end
+		return Scanner.drawFolders()
+	end
+	local forAverage, forBig, pants = 0, 0, #modGarments
+	for _, body in ipairs(bodies) do
+		if body.average then forAverage = forAverage + 1 end
+		if body.big then forBig = forBig + 1 end
+	end
+	local scanned = Scanner.status.scanned
+	if scanned and scanned ~= '' then ImGui.Text('Last scan: ' .. scanned) end
+	ImGui.BulletText('Bodies and skins for average men: ' .. forAverage)
+	ImGui.BulletText('Skins for big men: ' .. forBig)
+	ImGui.BulletText('Penis models: ' .. #genitals)
+	ImGui.BulletText('Types of pants from mods: ' .. pants)
+	local without = #removed.bodies + #removed.models + #removed.pants
+	if without > 0 then ImGui.BulletText('Removed to save space: ' .. without) end
+	if not isAlive then return Scanner.drawMissing() end
+	if Scanner.isBusy() then return Scanner.drawProgress() end
+	Scanner.drawResult()
+	Scanner.drawAgain()
+	ImGui.SameLine()
+	ImGui.TextDisabled('After installing or updating such mods')
+	if ImGui.CollapsingHeader('Folders###folders') then Scanner.drawFolders() end
+	Scanner.drawShrink()
+end
+
+-- The shares after one of them was set. The others share the rest in the same proportion as before, or equally if they were all at 0.
+local function withShare(before, index, value)
+	value = math.max(0, math.min(100, value))
+	local others = 100 - before[index]
+	local after, left, order = {}, 100 - value, {}
+	for other = 1, #before do
+		if other ~= index then
+			local exact = (100 - value) * (others > 0 and before[other] / others or 1 / (#before - 1))
+			after[other] = math.floor(exact)
+			left = left - after[other]
+			order[#order + 1] = { other, exact - after[other] }
+		end
+	end
+	-- What rounding down left over goes to those that lost most.
+	table.sort(order, function(a, b) if a[2] ~= b[2] then return a[2] > b[2] end return a[1] < b[1] end)
+	for place = 1, left do after[order[place][1]] = after[order[place][1]] + 1 end
+	after[index] = value
+	return after
+end
+
+local function sendShares(bridge, new)
+	shares = new
+	bridge:SetShares(shares[1], shares[2], shares[3])
+end
+
+function saveShares()
+	dragged = nil
+	changed(('shares: topless %d, sexy pants %d, naked %d, unaltered %d'):format(shares[1], shares[2], shares[3], shares[4]))
+end
+
+local function drawShares(bridge)
+	-- From dressed to naked.
+	for _, index in ipairs({ UNALTERED, 1, SEXY, NAKED }) do
+		ImGui.SetNextItemWidth(20 * ImGui.GetFontSize())
+		local value, moved = ImGui.SliderInt('##share' .. index, shares[index], 0, 100, '%d%%')
+		local isHeld = ImGui.IsItemActive()
+		ImGui.SameLine()
+		ImGui.Text(SHARES[index])
+		if moved then
+			-- Always from the start of the movement, so that moving back restores the others. Except from 100: that starts afresh.
+			if not dragged or dragged.index ~= index then dragged = { index = index, before = shares } end
+			sendShares(bridge, withShare(dragged.before, index, value))
+			if value >= 100 then dragged.before = shares end
+		end
+		-- Once, and not for every step.
+		if dragged and dragged.index == index and not isHeld then saveShares() end
+	end
+end
+
+-- Unaltered men keep the shape of the game's body, so that their clothes fit.
+local function drawWhoGetsBodies()
+	note('Each undressed man gets one of these at random. Dressed men only get a new skin.')
+	if shares[1] + shares[2] + shares[3] > 0 then return end
+	for _, body in ipairs(bodies) do
+		if body.average and body.group ~= GAME_BODY and chosen.average[body.name] then
+			return warn('Nobody is undressed at the moment, so the bodies you ticked are not used. See the tab "Settings".')
+		end
+	end
 end
 
 local function drawBodies(bridge, kind)
-	if #bodies == 0 then
+	if #bodies + #removed.bodies == 0 then
 		heading('No bodies yet')
-		return drawSteps()
+		return note(NOT_SCANNED)
 	end
 	if kind == 'big' then
-		note('Big men keep their own shape and can get another skin. Tick several, and each man gets one of them at random.')
+		note('Big men only get a new skin, one of these at random.')
 	else
-		drawClothesWarning(bridge)
-		note('Tick several, and each man gets one of them at random.')
+		drawWhoGetsBodies()
 	end
 	ImGui.Spacing()
 	local right = ImGui.GetContentRegionAvail() - 5 * ImGui.GetFontSize()
 	drawEntry(bridge, kind, "The game's own", '', -1, right)
+	note('What men look like without this mod.')
 	local order, groups = {}, {}
 	for index, body in ipairs(bodies) do
 		if body[kind] then
@@ -978,7 +1646,10 @@ local function drawBodies(bridge, kind)
 			if chosen[kind][body.name] then group.selected = group.selected + 1 end
 		end
 	end
-	if #order == 0 then return note('"Scan Mods" found nothing for them.') end
+	if #order == 0 then
+		note(#removed.bodies == 0 and 'The scan found nothing for them.' or 'Nothing else is in the copies for them.')
+		return Scanner.drawRemoved(removed.bodies, kind, kind)
+	end
 	for _, name in ipairs(order) do
 		local group = groups[name]
 		-- One group alone needs no header.
@@ -999,14 +1670,83 @@ local function drawBodies(bridge, kind)
 		end
 		if #order > 1 then ImGui.Unindent() end
 	end
+	Scanner.drawRemoved(removed.bodies, kind, kind)
 end
 
-local function drawClothes(bridge)
-	heading('What men wear')
-	local choice = radios(CLOTHING, 'clothes', clothing)
-	if choice then setClothing(bridge, choice) end
-	drawClothesWarning(bridge)
-	note('Big men undress too. Men whose outfit cannot be taken off stay dressed.')
+-- text: for the history. SetShares comes last, because it loads the files.
+local function changeGarments(bridge, text)
+	sendGarments(bridge)
+	sendShares(bridge, shares)
+	-- Naked big men get pants too if no model fits them.
+	changed(text, shares[SEXY] + shares[NAKED] > 0)
+end
+
+local function drawGarments(bridge)
+	if shares[SEXY] == 0 then
+		warn('Nobody wears sexy pants at the moment. To change that, raise the slider "Topless, sexy pants" in the tab "Settings".')
+	end
+	note('Each man gets one of these at random.')
+	local on, forBig = 0, false
+	for _, choice in ipairs({ 'All', 'None' }) do
+		if choice == 'None' then ImGui.SameLine() end
+		if ImGui.SmallButton(choice .. '##garments') then
+			for _, category in ipairs(allGarments()) do setGarment(category, choice == 'All') end
+			changeGarments(bridge, 'sexy clothes: ' .. choice:lower())
+		end
+	end
+	local hasBulge, hasOpen = false, false
+	for index, category in ipairs(allGarments()) do
+		if index == #GARMENTS + 1 then
+			ImGui.Spacing()
+			ImGui.Text('From your mods')
+		end
+		local isOn, pressed = ImGui.Checkbox(category.label .. (category.nsfw and ' (NSFW)' or '') .. '##garments', isGarmentOn(category))
+		local fitsBig = false
+		for _, piece in ipairs(category.pieces) do
+			fitsBig = fitsBig or piece[3] ~= nil
+			hasBulge = hasBulge or piece.bulge ~= nil
+		end
+		if fitsBig then
+			ImGui.SameLine()
+			ImGui.TextDisabled('also for big men')
+		end
+		if category.nsfw then
+			hasOpen = true
+			ImGui.SameLine()
+			ImGui.TextDisabled('open fly')
+		end
+		if pressed then
+			setGarment(category, isOn)
+			changeGarments(bridge, 'sexy clothes: ' .. category.label .. (isOn and ' on' or ' off'))
+		end
+		if isGarmentOn(category) then on, forBig = on + 1, forBig or fitsBig end
+	end
+	if hasBulge then
+		local isOn, pressed = ImGui.Checkbox('With bulge##garments', withBulge)
+		if pressed then
+			withBulge = isOn
+			changeGarments(bridge, 'bulge ' .. (isOn and 'on' or 'off'))
+		end
+	end
+	if #modGarments > 0 then note('Pants from mods are very detailed. If the game gets slower in crowds, lower the distance in the tab "Settings".') end
+	if hasOpen then note('Pants marked NSFW have an open fly: the men wearing them show their penis. Off at first.') end
+	if on == 0 then warn('Nothing is ticked, so men are only topless.')
+	elseif not forBig then note('Nothing ticked fits big men, so they are only topless.') end
+	ImGui.Spacing()
+	local isBare, pressed = ImGui.Checkbox('Barefoot##garments', barefoot)
+	hint('Otherwise men keep their shoes')
+	if pressed then
+		barefoot = isBare
+		changeGarments(bridge, 'barefoot ' .. (isBare and 'on' or 'off'))
+	end
+	Scanner.drawRemoved(removed.pants, 'pants')
+end
+
+local function drawSettings(bridge)
+	heading('Appearance of male NPCs')
+	drawShares(bridge)
+	note('Unaltered men keep their original clothes and body, but can get an alternative skin. '
+		.. 'Some special NPCs with a unique outfit always keep it.')
 
 	heading('Distance')
 	ImGui.Text('Show undressed men up to')
@@ -1022,7 +1762,10 @@ local function drawClothes(bridge)
 		-- The number counts at once, but whether there is one is decided when a man is built.
 		if (before == 0) ~= (range == 0) then isDirty = true end
 	end
-	note('Further away they wear their original clothes. With 40 or more you will hardly see them change.')
+	note('At this distance you might see NPCs changing their outfit. The game has to be restarted for a change to have an effect.')
+	if bridge:RangeInUse() ~= range then warn('Restart the game to use the new distance.') end
+
+	Scanner.drawSection()
 end
 
 -- Penis models: which of them are used, and as erect or as flaccid. One model, one shape.
@@ -1039,7 +1782,7 @@ local function sendModels(bridge, text)
 	genitalTouched = true
 	sendGenitals(bridge)
 	sendPubicHair(bridge)
-	changed(text, true)
+	changed(text, anyoneShowsPenis())
 end
 
 -- Models nobody has checked keep what the user chose.
@@ -1047,17 +1790,24 @@ local function useRecommended(bridge)
 	local count = 0
 	for _, found in ipairs(genitals) do
 		local kind = recommended(found)
-		if kind and genitalChoice[found.key] ~= kind then
-			genitalChoice[found.key] = kind
+		if kind and (genitalChoice[found.key] or 'off') ~= kind then
+			genitalChoice[found.key] = kind ~= 'off' and kind or nil
 			count = count + 1
 		end
 	end
 	if count > 0 then sendModels(bridge, 'recommended choice for ' .. count .. ' models') end
 end
 
+-- A small label with a background. ImGui has none, so it is a button that does nothing and does not react to the mouse.
+local function badge(text, id)
+	for _, state in ipairs({ 'Button', 'ButtonHovered', 'ButtonActive' }) do ImGui.PushStyleColor(ImGuiCol[state], 0.10, 0.52, 0.55, 1) end
+	ImGui.SmallButton(text .. '##' .. id)
+	ImGui.PopStyleColor(3)
+end
+
 local function drawModels(bridge)
 	if ImGui.Button('Recommended##models') then useRecommended(bridge) end
-	hint('Sets every model that was checked in the game.\nThe others stay as they are.')
+	hint('Sets every model that was checked in the game, and turns off those that did not look right.\nThe others stay as they are.')
 	if not ImGui.BeginTable('models', 4, ImGuiTableFlags.RowBg) then return end
 	local width = 4 * ImGui.GetFontSize()
 	ImGui.TableSetupColumn('Model', ImGuiTableColumnFlags.WidthStretch)
@@ -1079,10 +1829,21 @@ local function drawModels(bridge)
 		ImGui.AlignTextToFramePadding()
 		ImGui.Text(found.isAlone and found.name or found.label)
 		local tones = found.tone ~= '' and 'Only for men with the skin tone ' .. found.tone or found.fewTones and 'Does not have all skin tones' or nil
-		hint(found.name .. '\n' .. found.size .. ' cm, ' .. found.vertices .. ' vertices' .. (tones and '\n' .. tones or ''))
+		hint(found.name .. '\n' .. found.size .. ' cm, ' .. found.vertices .. ' vertices' .. (tones and '\n' .. tones or '')
+			.. (recommended(found) == 'off' and '\nNot recommended, it did not look right in the game' or ''))
 		if tones then
 			ImGui.SameLine()
 			ImGui.TextDisabled(found.tone ~= '' and '(one skin tone)' or '(not all skin tones)')
+		end
+		if found.dangle ~= '' then
+			ImGui.SameLine()
+			badge('jiggles', 'jiggles' .. index)
+			hint('Moves by itself while "Enable jiggling" is on.')
+		end
+		if found.big and (found.big[1] ~= '' or found.big[2] ~= '') then
+			ImGui.SameLine()
+			badge('big men', 'bigmen' .. index)
+			hint('The scan also fitted this model to the bodies of big men.')
 		end
 		if not found.isAlone then ImGui.Unindent() end
 		local kind = genitalChoice[found.key]
@@ -1103,14 +1864,27 @@ end
 
 local function drawPenis(bridge)
 	heading('Penis')
-	if #genitals == 0 then return note('No models yet. Close the game and run "Scan Mods" once.') end
+	if #genitals == 0 then
+		note(#removed.models == 0 and NOT_SCANNED or 'No model is left in the copies, so naked men are smooth below the waist.')
+		return Scanner.drawRemoved(removed.models, 'models')
+	end
 	local mode = radios(GENITAL_MODES, 'penis', genitalMode)
 	if mode then
 		genitalMode = mode
 		bridge:SetGenitalMode(mode)
 		sendPubicHair(bridge)
-		changed('genitals: ' .. GENITAL_MODES[mode + 1], true)
+		changed('genitals: ' .. GENITAL_MODES[mode + 1], anyoneShowsPenis())
 	end
+	local on, pressed = ImGui.Checkbox('Enable jiggling##jiggle', jiggle)
+	if pressed then
+		jiggle = on
+		bridge:SetJiggle(jiggle)
+		changed('genitals: jiggle ' .. (jiggle and 'on' or 'off'), anyoneShowsPenis())
+	end
+	local canJiggle = false
+	for _, found in ipairs(genitals) do canJiggle = canJiggle or found.dangle ~= '' end
+	note(canJiggle and 'Only the models marked "jiggles" in the list below support this. The others do not move by themselves.'
+		or 'None of your models support this yet. Scan your mods again, in the tab "Settings".')
 	local count = countGenitals()
 	-- Otherwise it would look as if the mode did nothing.
 	if genitalMode > 0 and count == 0 then
@@ -1121,6 +1895,7 @@ local function drawPenis(bridge)
 		colored(WARNING, 'No model is set to flaccid, so the erect ones are used.')
 	end
 	if ImGui.CollapsingHeader('Models  (' .. count .. ' of ' .. #genitals .. ' used)###models') then drawModels(bridge) end
+	Scanner.drawRemoved(removed.models, 'models')
 end
 
 -- The skins average men can have, each once, for the list of those that always have hair.
@@ -1143,10 +1918,11 @@ end
 
 local function drawPubicHair(bridge)
 	heading('Pubic hair')
-	if #pubicFits == 0 then return note('Close the game and run "Scan Mods" once: it fits the hair to your bodies.') end
+	if #pubicFits == 0 then return note('Scan your mods first, in the tab "Settings": that fits the hair to your bodies.') end
 	local function send(text)
 		sendPubicHair(bridge)
-		changed('pubic hair: ' .. text, true)
+		-- Only naked men have it.
+		changed('pubic hair: ' .. text, shares[NAKED] > 0)
 	end
 	local mode = radios(PUBIC_MODES, 'pubic', pubicMode)
 	if mode then
@@ -1183,13 +1959,10 @@ local function drawPubicHair(bridge)
 end
 
 local function drawNaked(bridge)
-	if clothing ~= 3 then
-		ImGui.AlignTextToFramePadding()
-		colored(WARNING, 'Nobody is naked at the moment.')
-		ImGui.SameLine()
-		if ImGui.Button('Undress men completely') then setClothing(bridge, 3) end
+	if shares[NAKED] == 0 then
+		warn('Nobody is naked at the moment. To change that, raise the slider "Naked" in the tab "Settings".')
 	end
-	note('For average men. Big men and sick people keep their own look below the waist.')
+	note('Big men only get models marked "big men".')
 	drawPenis(bridge)
 	drawPubicHair(bridge)
 end
@@ -1231,41 +2004,54 @@ local function drawCharacters(bridge)
 		enqueueNearby(bridge, names)
 	end
 
+	heading('Saved outfits')
+	local saved = {}
+	for look in pairs(kept) do saved[#saved + 1] = look end
+	table.sort(saved)
+	note('Saved outfits stay the same after loading. Everyone with the same look gets them too.')
+	if ImGui.Button('Save the outfit of the man in the crosshair') then
+		local man = target()
+		local look = man and man:GetCurrentAppearanceName().value
+		if look and kept[look] then showMessage('Already saved: ' .. look) else toggleOutfit() end
+	end
+	local released = nil
+	for _, look in ipairs(saved) do
+		if ImGui.Button('Release##' .. look) then released = look end
+		ImGui.SameLine()
+		ImGui.Text(look)
+	end
+	if released then setOutfit(bridge, released, nil) end
+
 	heading('Hotkeys')
 	note('Set the keys in the overlay under "Bindings".')
 	ImGui.BulletText('Pause and show body, skin and look of the man in the crosshair')
 	ImGui.BulletText('Block or unblock his look')
+	ImGui.BulletText('Save or release his outfit')
 	ImGui.BulletText('Apply the settings to him')
 	ImGui.BulletText('Apply the settings to all men nearby')
-end
 
-local function drawScan()
-	heading('Last scan')
-	if #bodies + #genitals == 0 then
-		note('There was none yet, or it found nothing.')
-	else
-		if lastScan.date then ImGui.Text(lastScan.date) end
-		ImGui.Text('Bodies and skins: ' .. #bodies .. ', penis models: ' .. #genitals)
+	heading('Troubleshooting')
+	local isOn, pressed = ImGui.Checkbox('Write report.txt and history.txt##logging', isLogging)
+	if pressed then
+		isLogging = isOn
+		writeSettings()
+		logChoice('writing switched on')
+		saveReport()
 	end
-	if #lastScan.folders > 0 then
-		note('Searched folders:')
-		for _, folder in ipairs(lastScan.folders) do ImGui.TextWrapped(folder) end
-	end
-	if #lastScan.notes > 0 and ImGui.CollapsingHeader('Left out  (' .. #lastScan.notes .. ')###leftout') then
-		for _, text in ipairs(lastScan.notes) do ImGui.TextWrapped(text) end
-	end
-
-	heading('Scan again')
-	note('After installing or updating body, skin or penis mods. This cannot be done from here: the game reads new files only when it starts.')
-	drawSteps()
+	note('Only needed to track down a problem.')
 end
 
 -- Always visible below the tabs.
 local function drawFooter()
 	ImGui.Separator()
 	local left, width = countLeft(), ImGui.GetContentRegionAvail()
-	local isLoaded = isInGame()
-	local isHighlighted = isDirty and isLoaded and left == 0
+	-- In the main menu there is nobody to change.
+	if not isInGame() then
+		ImGui.AlignTextToFramePadding()
+		ImGui.SetCursorPosX(width - ImGui.CalcTextSize(version))
+		return ImGui.TextDisabled(version)
+	end
+	local isHighlighted = isDirty and left == 0
 	if isHighlighted then
 		ImGui.PushStyleColor(ImGuiCol.Button, 0.10, 0.52, 0.55, 1)
 		ImGui.PushStyleColor(ImGuiCol.ButtonHovered, 0.14, 0.64, 0.67, 1)
@@ -1278,8 +2064,6 @@ local function drawFooter()
 	if left > 0 then
 		local finished = batch.done + batch.failed + batch.gone
 		ImGui.ProgressBar(finished / (finished + left), 14 * ImGui.GetFontSize(), 0, left .. ' left')
-	elseif not isLoaded then
-		ImGui.TextDisabled('The settings apply when you load a saved game.')
 	elseif isDirty then
 		colored(WARNING, 'Changed. Men nearby still look as before.')
 	else
@@ -1291,15 +2075,16 @@ local function drawFooter()
 end
 
 local TABS = {
+	{ 'Settings', drawSettings },
 	{ 'Average men', function(bridge) drawBodies(bridge, 'average') end },
 	{ 'Big men', function(bridge) drawBodies(bridge, 'big') end },
-	{ 'Clothes', drawClothes },
-	{ 'Naked men', drawNaked },
+	{ 'Sexy pants', drawGarments },
+	{ 'Nudity', drawNaked },
 	{ 'Characters', drawCharacters },
-	{ 'Scan', drawScan },
 }
 
 local function drawWindow(bridge)
+	Scanner.drawBanner('at the bottom of the tab "Settings".')
 	if not ImGui.BeginTabBar('tabs') then return end
 	for _, tab in ipairs(TABS) do
 		if ImGui.BeginTabItem(tab[1]) then
@@ -1334,6 +2119,9 @@ registerForEvent('onDraw', function()
 			drawWindow(bridge)
 		else
 			ImGui.TextWrapped('No game loaded, or the redscript part is missing.')
+			-- A good moment to scan: the game has nothing else to do.
+			Scanner.drawBanner('below.')
+			if Scanner.isAlive() then Scanner.drawSection() end
 		end
 	end
 	ImGui.End()

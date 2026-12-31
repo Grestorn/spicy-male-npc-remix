@@ -43,6 +43,8 @@ public class NewBody {
   // Chosen in the menu.
   public let m_average: Bool;
   public let m_big: Bool;
+  // Part of a saved outfit, so it is needed without being chosen.
+  public let m_isKept: Bool;
   // Always with pubic hair, for bodies with a hairy chest.
   public let m_isHairy: Bool;
   // Men who got it since the last load.
@@ -56,7 +58,16 @@ public class NewBody {
 
   public func Choose(isBig: Bool, on: Bool) -> Void {
     if isBig { this.m_big = on && this.m_forBig; } else { this.m_average = on && this.m_forAverage; }
-    if !this.m_average && !this.m_big {
+    this.LoadOrFree();
+  }
+
+  public func Keep(on: Bool) -> Void {
+    this.m_isKept = on;
+    this.LoadOrFree();
+  }
+
+  private func LoadOrFree() -> Void {
+    if !this.m_average && !this.m_big && !this.m_isKept {
       ArrayClear(this.m_tokens);
       ArrayClear(this.m_skins);
       return;
@@ -136,7 +147,50 @@ public class WatchedMan {
   public let m_isApplied: Bool;
 }
 
-// One of the genitals meshes that "Scan Mods" copied into our archive, with the mark from the menu.
+// Trousers or shorts of V in one colour. The menu holds the list.
+public class Garment {
+  public let m_category: Int32;
+  public let m_path: ResRef;
+  public let m_colour: CName;
+  // The parts of the mesh to show.
+  public let m_mask: Uint64;
+  // The parts of the body that are completely inside, as bits.
+  public let m_hides: Int32;
+  public let m_isBig: Bool;
+  // The fly is open: through the opening his penis can be seen.
+  public let m_open: Bool;
+}
+
+// Pants of a mod can come in versions for other bodies. For men with this body, m_fitted replaces m_path.
+public class GarmentFit {
+  public let m_path: ResRef;
+  public let m_body: ResRef;
+  public let m_fitted: ResRef;
+}
+
+// What a man got: remembered for everyone who was built, and saved by the user for some looks.
+public class Outfit {
+  // The man, only for those who were built.
+  public let m_id: Uint64;
+  public let m_look: CName;
+  // As in ClothingFor.
+  public let m_clothing: Int32;
+  // The entry of the list, empty for the game's own body.
+  public let m_body: String;
+  // Null if he wears none from the list, or if the file is gone.
+  public let m_garment: ref<Garment>;
+  // The model's file and part, empty for none.
+  public let m_model: String;
+  public let m_part: Int32;
+  // The shape of his pubic hair, empty for none.
+  public let m_shape: String;
+  public let m_isBarefoot: Bool;
+  // When the game began to show him as the simple figure, and whether his real look was shown before. For the report.
+  public let m_proxySince: Float;
+  public let m_wasShown: Bool;
+}
+
+// One of the genitals meshes that the scan copied into our archive, with the mark from the menu.
 // A model serves one shape only: 0 not used, 1 erect, 2 flaccid.
 public class GenitalSource {
   public let m_path: ResRef;
@@ -148,11 +202,33 @@ public class GenitalSource {
   public let m_part: Int32;
   // The only skin tone the model has, or empty if it has all or it is not known.
   public let m_tone: CName;
+  // Its skins for the six plain tones, in their order. Empty if they have the usual names.
+  public let m_skins: array<CName>;
   // Kept so the mesh stays in memory once it is chosen.
   public let m_token: ref<ResourceToken>;
+  // For the jiggle test: a copy of the same model that keeps the joints the game uses for V's penis. Empty when
+  // the model has none of them.
+  public let m_dangle: String;
+  public let m_dangleToken: ref<ResourceToken>;
+  // Copies the scan fitted to the two big bodies of the game: first the ordinary one, then the boxer body.
+  // Empty when this model does not fit there; then big men never use it.
+  public let m_big: array<String>;
+  public let m_bigDangle: array<String>;
+  // Kept so those meshes stay in memory once a man needs one.
+  public let m_bigTokens: array<ref<ResourceToken>>;
+  public let m_bigDangleTokens: array<ref<ResourceToken>>;
+
+  // Is this mesh the model, with or without jiggle, for any of the bodies it was fitted to?
+  public func IsMesh(path: ResRef) -> Bool {
+    if Equals(this.m_path, path) { return true; }
+    if NotEquals(this.m_dangle, "") && Equals(ResRef.FromString(this.m_dangle), path) { return true; }
+    for body in this.m_big { if NotEquals(body, "") && Equals(ResRef.FromString(body), path) { return true; } }
+    for body in this.m_bigDangle { if NotEquals(body, "") && Equals(ResRef.FromString(body), path) { return true; } }
+    return false;
+  }
 }
 
-// The pubic hair that "Scan Mods" fitted to one body: a file for each penis model, and one for none.
+// The pubic hair that the scan fitted to one body: a file for each penis model, and one for none.
 public class PubicFit {
   public let m_body: ResRef;
   public let m_start: String;
