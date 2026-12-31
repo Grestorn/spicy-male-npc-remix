@@ -12,7 +12,7 @@ SHORT DESCRIPTION
 Required by Spicy Male NPC Remix. Finds the body, skin, penis and pants mods you have installed and prepares copies of them for the men of Night City. Started from the menu of that mod, runs in the background while you play. Does nothing on its own.
 
 PICTURES
-1: NEW PICTURE NEEDED  The scan in the tab "Settings" of Spicy Male NPC Remix (the same as picture 9 there)
+1: NEW PICTURE NEEDED  The scan in the tab "Settings" of Spicy Male NPC Remix (the same as picture 10 there)
 
 DESCRIPTION (BBCode)
 [center][b][size=5]Spicy Male NPC Scanner[/size][/b][/center]
