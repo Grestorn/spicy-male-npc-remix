@@ -20,7 +20,7 @@
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Plugin.cs;Worker.cs;ModFolders.cs;Mods.cs;BodyFinder.cs;Shrinker.cs" />
+    <Compile Include="Plugin.cs;Worker.cs;ModFolders.cs;Mods.cs;BodyFinder.cs;Clothes.cs;Shrinker.cs" />
     <LinkerArg Include="/Brepro" />
   </ItemGroup>
 </Project>

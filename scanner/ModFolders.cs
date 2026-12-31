@@ -49,6 +49,10 @@ namespace SpicyScanner
             return new Installation(game, folders, active, hasArchiveXL);
         }
 
+        // Only looking at a folder on the network can send the user's login there, so files of others must not decide that. The user can
+        // still type such a folder.
+        static bool IsNetwork(string path) { return path != null && path.Replace('/', '\\').TrimStart().StartsWith("\\\\"); }
+
         // Vortex notes in the game folder what it put there and from where. The file can have many megabytes, the folder is at its beginning.
         static IEnumerable<string> VortexFolders(string game)
         {
@@ -59,7 +63,7 @@ namespace SpicyScanner
                 {
                     Match match = Regex.Match(string.Join("\n", File.ReadLines(file).Take(30)), "\"stagingPath\"\\s*:\\s*(\"(?:[^\"\\\\]|\\\\.)*\")");
                     if (match.Success) using (var text = JsonDocument.Parse(match.Groups[1].Value)) folder = text.RootElement.GetString();
-                    folder = Directory.Exists(folder) ? Clean(folder) : null;
+                    folder = !IsNetwork(folder) && Directory.Exists(folder) ? Clean(folder) : null;
                 }
                 catch { folder = null; }
                 if (folder != null) yield return folder;
@@ -94,14 +98,14 @@ namespace SpicyScanner
                 if (match.Success) values[match.Groups[1].Value] = Regex.Replace(Regex.Replace(match.Groups[2].Value, "^@ByteArray\\((.*)\\)$", "$1"), "^\"(.*)\"$", "$1").Replace("\\\\", "\\");
             }
             string Value(string key) { return values.TryGetValue(key, out string value) && value != "" ? value : null; }
-            if (!IsGame(Value("gamePath"))) return null;
+            if (values.Values.Any(IsNetwork) || !IsGame(Value("gamePath"))) return null;
             string home = Value("base_directory") ?? Path.GetDirectoryName(file);
             string mods = Value("mod_directory")?.Replace("%BASE_DIR%", home) ?? Path.Combine(home, "mods");
             if (!Directory.Exists(mods)) return null;
             string profiles = Value("profiles_directory")?.Replace("%BASE_DIR%", home) ?? Path.Combine(home, "profiles");
             string list = Value("selected_profile") is string profile ? Path.Combine(profiles, profile, "modlist.txt") : null;
             // The mods that are switched on begin with a plus in the list of the profile.
-            var enabled = File.Exists(list) ? File.ReadLines(list).Where(l => l.Length > 1 && l[0] == '+').Select(l => Path.Combine(mods, l.Substring(1))).ToList() : new List<string>();
+            var enabled = File.Exists(list) ? File.ReadLines(list).Where(l => l.Length > 1 && l[0] == '+' && l.IndexOfAny(new[] { '\\', '/', ':' }) < 0).Select(l => Path.Combine(mods, l.Substring(1))).ToList() : new List<string>();
             return new Organizer(Clean(Value("gamePath")), Clean(mods), enabled);
         }
 

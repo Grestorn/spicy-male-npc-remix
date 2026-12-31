@@ -53,6 +53,14 @@ class ScannerFoldersTest(unittest.TestCase):
         path = str(game).replace("\\", "\\\\")
         ini.write_text("\n".join(["[General]", "gameName=x", f"gamePath=@ByteArray({path})", "[Settings]", *lines]) + "\n", encoding="utf-8")
 
+    def test_folders_on_the_network(self):
+        """Only looking at one can send the user's login there. This form of a path begins like one, but leads to this computer."""
+        staging = self.folder("staging")
+        self.vortex(staging)
+        self.assertEqual(self.find(self.game), (self.game, [staging]))
+        self.vortex("\\\\?\\" + str(staging))
+        self.assertEqual(self.find(self.game), (self.game, []))
+
     def test_typed_folders(self):
         self.folder("Games/Cyberpunk 2077/archive/pc/content")
         inside, beside = self.folder("Games/Cyberpunk 2077/my mods"), self.folder("Games/Cyberpunk 2077 mods")
@@ -180,12 +188,13 @@ class ScannerRulesTest(unittest.TestCase):
         self.assertEqual(self.check(good), "fine")
         self.assertIn("missing", self.check(None))
         self.assertIn("damaged", self.check(""))
-        self.assertIn("damaged", self.check(good.replace("format\t1", "", 1)))
-        self.assertIn("newer version of the scanner", self.check(good.replace("format\t1", "format\t2", 1)))
+        self.assertIn("damaged", self.check(good.replace("format\t2", "", 1)))
+        self.assertIn("newer version of the scanner", self.check(good.replace("format\t2", "format\t3", 1)))
+        self.assertIn("newer version of the mod", self.check(good.replace("format\t2", "format\t1", 1)))
         self.assertIn('unknown keyword "bodi"', self.check(good + "bodi\tadonis\n"))
         self.assertIn('"limit" needs 2 values', self.check(good + "limit\tpenis size\n"))
         self.assertIn('no limit "skin files"', self.check(good.replace("limit\tskin files", "limit\tother", 1)))
-        self.assertIn("line 4", self.check("format\t1\n\n# x\nskin texture\t(\n"))
+        self.assertIn("line 4", self.check("format\t2\n\n# x\nskin texture\t(\n"))
 
     def test_names_of_downloads(self):
         names = {"02_GYMFIEND_VTK 6423 1.4.3 2026-10-10": "GYMFIEND VTK", "Atlas - Basic-8766-1-2-1": "Atlas - Basic", "-KS- Adonis UV-4968-1-4-1710797087": "Adonis UV", "1234": "Unnamed mod"}

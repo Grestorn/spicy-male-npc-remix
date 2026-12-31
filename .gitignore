@@ -6,4 +6,5 @@ resources/
 logs/
 bodies.txt
 bodies.next.txt
+clothes.txt
 mod_parts.txt

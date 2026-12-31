@@ -14,7 +14,7 @@ namespace MaleNpcBodies
     // program to fall back on: without the file, or with one it does not understand, it does not scan.
     public class Rules
     {
-        const int Format = 1;
+        const int Format = 2;
 
         public class Model { public string Path, Name, Colours; }
         public class Installed { public string Name, File, Skins; public string[] Variants; public List<Size> Sizes = new List<Size>(); }
@@ -29,6 +29,11 @@ namespace MaleNpcBodies
         public readonly List<Regex> SkinTextures = new List<Regex>();
         public readonly List<string> Bodies = new List<string>(), JointWords = new List<string>(), FileWords = new List<string>(), WomanWords = new List<string>(), ManWords = new List<string>();
         public readonly List<Item> Pants = new List<Item>();
+        // The parts of the body a tag of an item hides, as bits. Joints of clothes that NPCs have beside those of their body.
+        public readonly Dictionary<string, int> HideTags = new Dictionary<string, int>();
+        public readonly List<Regex> ClothesJoints = new List<Regex>();
+        // Materials of the game that are see-through.
+        public readonly List<Regex> SeeThrough = new List<Regex>();
         public readonly List<Model> Models = new List<Model>();
         public readonly List<Installed> InstalledMods = new List<Installed>();
         readonly Dictionary<string, float> limits = new Dictionary<string, float>();
@@ -60,6 +65,7 @@ namespace MaleNpcBodies
                     int format;
                     if (f[0] != "format" || f.Length != 2 || !int.TryParse(f[1], out format)) throw new Exception("scan_rules.txt is damaged. Please install the mod again.");
                     if (format > Format) throw new Exception("This version of the mod needs a newer version of the scanner.");
+                    if (format < Format) throw new Exception("This version of the scanner needs a newer version of the mod.");
                     hasFormat = true;
                     continue;
                 }
@@ -68,7 +74,7 @@ namespace MaleNpcBodies
             }
             if (!hasFormat || rules.Bodies.Count == 0) throw new Exception("scan_rules.txt is damaged. Please install the mod again.");
             foreach (string limit in new[] { "penis pieces", "penis points", "penis size", "penis lowest top", "penis highest base", "penis highest base in mods", "big men gap", "skin files",
-                "pants too deep", "pants noticeable" }) rules.Limit(limit);
+                "pants too deep", "pants noticeable", "clothes room", "clothes inside", "clothes too deep", "legs over shoes", "shoe edge" }) rules.Limit(limit);
             current = rules;
         }
 
@@ -77,7 +83,7 @@ namespace MaleNpcBodies
         void Add(string[] f)
         {
             var counts = new Dictionary<string, int> { { "download name", 3 }, { "mod name", 3 }, { "skin texture", 2 }, { "same texture", 3 }, { "body", 2 }, { "pants", 4 }, { "joint word", 2 },
-                { "file word", 2 }, { "woman word", 2 }, { "man word", 2 }, { "model", 4 }, { "installed mod", 5 }, { "installed model", 5 }, { "limit", 3 } };
+                { "file word", 2 }, { "hide tag", 3 }, { "clothes joint", 2 }, { "see-through material", 2 }, { "woman word", 2 }, { "man word", 2 }, { "model", 4 }, { "installed mod", 5 }, { "installed model", 5 }, { "limit", 3 } };
             int count;
             if (!counts.TryGetValue(f[0], out count)) throw new Exception("unknown keyword \"" + f[0] + "\"");
             if (f.Length != count) throw new Exception("\"" + f[0] + "\" needs " + (count - 1) + " values");
@@ -89,6 +95,9 @@ namespace MaleNpcBodies
                 case "same texture": SameTextures.Add(new KeyValuePair<Regex, string>(Pattern(f[1]), f[2])); break;
                 case "body": Bodies.Add(f[1]); break;
                 case "pants": Pants.Add(new Item { Path = Pattern(f[1]), Id = f[2], Mod = f[3] }); break;
+                case "hide tag": HideTags[f[1]] = f[2].Split(',').Sum(part => 1 << int.Parse(part)); break;
+                case "clothes joint": ClothesJoints.Add(Pattern(f[1])); break;
+                case "see-through material": SeeThrough.Add(Pattern(f[1])); break;
                 case "joint word": JointWords.Add(f[1]); break;
                 case "file word": FileWords.Add(f[1]); break;
                 case "woman word": WomanWords.Add(f[1]); break;
@@ -140,6 +149,13 @@ namespace MaleNpcBodies
             if (first != null) throw new Exception(first.Message, first);
             return results;
         }
+    }
+
+    // The lists have one entry per line, with tabs between its fields. Names come from the files of mods and can contain anything.
+    public static class Row
+    {
+        public static string Of(params object[] fields) { return string.Join("\t", fields.Select(f => Clean(f?.ToString() ?? ""))); }
+        public static string Clean(string text) { return text.Any(char.IsControl) ? new string(text.Select(c => char.IsControl(c) ? ' ' : c).ToArray()) : text; }
     }
 
     // The compression library that ships with the game.
@@ -276,10 +292,10 @@ namespace MaleNpcBodies
             {
                 int at = 28 + 56 * i;
                 int first = BitConverter.ToInt32(index, at + 20), last = BitConverter.ToInt32(index, at + 24);
-                if (last - first < 2 || last - first > 8) continue;
-                int segment = 28 + 56 * count + 16 * first;
+                if (first < 0 || last < first + 2L || last > first + 8L) continue;
+                long segment = 28 + 56L * count + 16L * first;
                 if (segment + 16 > index.Length) continue;
-                int size = BitConverter.ToInt32(index, segment + 12);
+                int size = BitConverter.ToInt32(index, (int)segment + 12);
                 if (size < 1000 || size > 400000) continue;
                 found.Add(BitConverter.ToUInt64(index, at));
             }
@@ -293,8 +309,8 @@ namespace MaleNpcBodies
             for (int i = 0; i < count; i++)
             {
                 int at = 28 + 56 * i, first = BitConverter.ToInt32(index, at + 20), last = BitConverter.ToInt32(index, at + 24);
-                int segment = 28 + 56 * count + 16 * first;
-                if (last - first < 2 || last - first > 4 || segment + 16 > index.Length || BitConverter.ToInt32(index, segment + 12) > 100000) continue;
+                long segment = 28 + 56L * count + 16L * first;
+                if (first < 0 || last < first + 2L || last > first + 4L || segment + 16 > index.Length || BitConverter.ToInt32(index, (int)segment + 12) > 100000) continue;
                 found.Add(BitConverter.ToUInt64(index, at));
             }
             return found;
@@ -497,8 +513,11 @@ namespace MaleNpcBodies
             at++;
             while (BitConverter.ToUInt16(Data, at) != 0)
             {
+                // The size counts its own four bytes. With less, this would never come to an end.
+                int size = Int(at + 4);
+                if (size < 4) throw new Exception("damaged file");
                 fields[Name(at)] = new Field { Type = Name(at + 2), At = at + 8 };
-                at += 4 + Int(at + 4);
+                at += 4 + size;
             }
             at += 2;
             return fields;
@@ -516,6 +535,12 @@ namespace MaleNpcBodies
         public readonly List<string> Skins = new List<string>();
         // Names like "@context" are only completed by ArchiveXL while the game runs, for V's items.
         public static bool IsRealSkin(string name) { return !name.StartsWith("@") && !name.Contains("{") && !name.Contains(","); }
+        // The colours a user can choose from. If there is only one, it may have no name.
+        public List<string> Colours()
+        {
+            if (Skins.Count == 0 && appearances > 0) return new List<string> { "default" };
+            return Skins.Where(IsRealSkin).ToList();
+        }
         readonly bool isMesh;
         // Without joints it cannot follow a body: such a file only holds materials for others.
         public readonly bool HasJoints;
@@ -672,16 +697,25 @@ namespace MaleNpcBodies
     public class TriangleGrid
     {
         const float Cell = 0.01f;
+        // Entries in all cells together. Real meshes stay far below this.
+        public const long Most = 10000000;
         static readonly List<float[][]> None = new List<float[][]>();
+        // Nothing is looked up outside of this part around the hips, in cells. A single triangle of a mod can be any size.
+        const int Side = 50, Low = 50, High = 150;
         readonly Dictionary<long, List<float[][]>> cells = new Dictionary<long, List<float[][]>>();
 
         // margin: a triangle is also found from this far beside it.
         public TriangleGrid(IEnumerable<float[][]> triangles, float margin)
         {
+            long entries = 0;
             foreach (float[][] t in triangles)
             {
                 int left = Number(Math.Min(t[0][0], Math.Min(t[1][0], t[2][0])) - margin), right = Number(Math.Max(t[0][0], Math.Max(t[1][0], t[2][0])) + margin);
                 int low = Number(Math.Min(t[0][2], Math.Min(t[1][2], t[2][2])) - margin), high = Number(Math.Max(t[0][2], Math.Max(t[1][2], t[2][2])) + margin);
+                left = Math.Max(left, -Side); right = Math.Min(right, Side);
+                low = Math.Max(low, Low); high = Math.Min(high, High);
+                if (left <= right && low <= high) entries += (long)(right - left + 1) * (high - low + 1);
+                if (entries > Most) throw new Exception("its triangles are too large");
                 for (int x = left; x <= right; x++)
                     for (int z = low; z <= high; z++)
                     {
@@ -727,14 +761,13 @@ namespace MaleNpcBodies
             around = new TriangleGrid(skin, Far + 0.001f);
         }
 
-        // The triangles of the near detail level.
-        public static List<float[][]> Triangles(StoredFile body)
+        // Where the corners of the triangles are listed, for each part of the mesh. Two bytes each, Count of them.
+        public class CornerList { public Chunk Chunk; public int Start, Count; }
+
+        public static List<CornerList> Corners(StoredFile file, Mesh mesh)
         {
-            var found = new List<float[][]>();
-            var mesh = new Mesh(body);
-            var resource = new Resource(Oodle.Unpack(body.Segments[0].Data, body.Segments[0].Size));
-            Segment part = body.Segments[Mesh.PointSegment(body)];
-            byte[] data = Oodle.Unpack(part.Data, part.Size);
+            var found = new List<CornerList>();
+            var resource = new Resource(Oodle.Unpack(file.Segments[0].Data, file.Segments[0].Size));
             for (int i = 0; i < resource.ExportCount; i++)
             {
                 if (resource.ExportType(i) != "rendRenderMeshBlob") continue;
@@ -743,15 +776,31 @@ namespace MaleNpcBodies
                 for (int n = 0; n < resource.Int(list); n++)
                 {
                     var info = resource.Fields(ref next);
-                    var chunk = mesh.Chunks[n];
-                    if ((chunk.Level & 1) == 0) continue;
                     var place = resource.Inner(info, "chunkIndices");
-                    int start = indices + (place.ContainsKey("teOffset") ? resource.Int(place["teOffset"].At) : 0);
-                    for (int t = 0; t + 2 < resource.Int(info["numIndices"].At); t += 3)
-                    {
-                        found.Add(new[] { chunk.Vertices[BitConverter.ToUInt16(data, start + 2 * t)], chunk.Vertices[BitConverter.ToUInt16(data, start + 2 * t + 2)],
-                            chunk.Vertices[BitConverter.ToUInt16(data, start + 2 * t + 4)] });
-                    }
+                    found.Add(new CornerList { Chunk = mesh.Chunks[found.Count], Count = resource.Int(info["numIndices"].At),
+                        Start = indices + (place.ContainsKey("teOffset") ? resource.Int(place["teOffset"].At) : 0) });
+                }
+            }
+            return found;
+        }
+
+        // The triangles of the near detail level. parts: gets the number of its part for each one. mask: the parts of the file that are shown.
+        public static List<float[][]> Triangles(StoredFile body, List<int> parts = null, ulong mask = ulong.MaxValue)
+        {
+            var found = new List<float[][]>();
+            Segment points = body.Segments[Mesh.PointSegment(body)];
+            byte[] data = Oodle.Unpack(points.Data, points.Size);
+            int number = -1, chunk = -1;
+            foreach (CornerList list in Corners(body, new Mesh(body)))
+            {
+                chunk++;
+                if ((list.Chunk.Level & 1) == 0) continue;
+                number++;
+                if (chunk < 64 && (mask >> chunk & 1) == 0) continue;
+                for (int t = 0; t + 2 < list.Count; t += 3)
+                {
+                    found.Add(Enumerable.Range(0, 3).Select(i => list.Chunk.Vertices[BitConverter.ToUInt16(data, list.Start + 2 * (t + i))]).ToArray());
+                    if (parts != null) parts.Add(number);
                 }
             }
             return found;
@@ -1459,6 +1508,10 @@ namespace MaleNpcBodies
 
         readonly GameArchive skin, body;
         readonly List<GameArchive> game, helpers;
+        // How many files may refer to each other in a row. Real ones have a handful, and without a limit the memory for calls runs out,
+        // which ends the game.
+        public const int Deepest = 100;
+        int depth;
         readonly Dictionary<string, string> renamed = new Dictionary<string, string>();
         public readonly HashSet<string> Missing = new HashSet<string>();
         public readonly Dictionary<ulong, StoredFile> Files = new Dictionary<ulong, StoredFile>();
@@ -1588,16 +1641,22 @@ namespace MaleNpcBodies
         // The new paths of everything these parts refer to, as far as they change.
         Dictionary<string, string> Changes(KeyValuePair<List<byte[]>, List<string>> known, Func<string, List<string>> materials)
         {
-            var changes = new Dictionary<string, string>();
-            foreach (string child in known.Value) { string to = Copy(child, materials(child)); if (to != child) changes[child] = to; }
-            foreach (string template in TemplatesIn(known.Key))
+            if (depth >= Deepest) throw new Exception("too many files refer to each other in a row");
+            depth++;
+            try
             {
-                List<string> names = materials(template);
-                if (names == null || names.Count == 0) continue;
-                string to = CopyTemplate(template, names);
-                if (to != template) changes[template] = to;
+                var changes = new Dictionary<string, string>();
+                foreach (string child in known.Value) { string to = Copy(child, materials(child)); if (to != child) changes[child] = to; }
+                foreach (string template in TemplatesIn(known.Key))
+                {
+                    List<string> names = materials(template);
+                    if (names == null || names.Count == 0) continue;
+                    string to = CopyTemplate(template, names);
+                    if (to != template) changes[template] = to;
+                }
+                return changes;
             }
-            return changes;
+            finally { depth--; }
         }
 
         // The same for a mesh whose path is not known, only its contents.
@@ -1972,7 +2031,7 @@ namespace MaleNpcBodies
         }
     }
 
-    public class Finder
+    public partial class Finder
     {
         const string Player = "base\\characters\\common\\player_base_bodies\\player_man_average\\";
         const string Body = Player + "t0_000_pma_base__full.mesh";
@@ -2011,15 +2070,18 @@ namespace MaleNpcBodies
         }
 
         // active: the folders with the archives that the game loads. hasArchiveXL: whether the game loads that plugin.
-        public static int Run(string gamePath, string[] active, string[] archives, string[] names, string targetArchive, string targetList, Action<string> log, bool rescanGame, bool hasArchiveXL)
+        // chosen: the clothes to copy. targetClothes: the list of all clothes.
+        public static int Run(string gamePath, string[] active, string[] archives, string[] names, Chosen chosen, string targetArchive, string targetList, string targetClothes, Action<string> log,
+            bool rescanGame, bool hasArchiveXL)
         {
             // What fails after the user has cancelled says nothing about the mods.
             Action<string> write = line => { if (!Work.IsCancelled) log(line); };
-            try { return new Finder(write) { active = active, hasArchiveXL = hasArchiveXL }.Find(gamePath, archives, names, targetArchive, targetList, rescanGame); }
+            try { return new Finder(write) { active = active, hasArchiveXL = hasArchiveXL }.Find(gamePath, archives, names, chosen, targetArchive, targetList, targetClothes, rescanGame); }
             finally { Copier.Forget(); }
         }
 
-        int Find(string gamePath, string[] archives, string[] names, string targetArchive, string targetList, bool rescanGame)
+        // Opens the archives of the game, and those of the mods, which are returned.
+        List<GameArchive> Open(string gamePath, string[] archives, string[] names)
         {
             Oodle.Load(gamePath);
             game = new[] { "content", "ep1" }.Select(f => Path.Combine(gamePath, "archive\\pc", f)).Where(Directory.Exists)
@@ -2032,6 +2094,12 @@ namespace MaleNpcBodies
                 try { mods.Add(new GameArchive(archives[i], names[i])); }
                 catch (Exception e) { log("  Skipped " + names[i] + ": " + e.Message); }
             }
+            return mods;
+        }
+
+        int Find(string gamePath, string[] archives, string[] names, Chosen chosen, string targetArchive, string targetList, string targetClothes, bool rescanGame)
+        {
+            List<GameArchive> mods = Open(gamePath, archives, names);
             var bodies = mods.Where(m => m.Has(Body)).ToList();
             // The largest first: a framework is more likely to be complete than a mod that carries a part of it.
             var helpers = mods.OrderByDescending(m => m.Hashes.Count).ToList();
@@ -2114,7 +2182,13 @@ namespace MaleNpcBodies
             try { PubicHair(); }
             catch (Exception e) { log("  No pubic hair: " + e.Message); }
 
+            // Last, so that the rest of the archive does not depend on it.
+            List<string> clothes = null;
+            try { clothes = DoClothes(mods, helpers, original.Missing, chosen); }
+            catch (Exception e) { log("  No clothes: " + e.Message); }
+
             Work.Check();
+            if (clothes != null) File.WriteAllLines(targetClothes, clothes, new UTF8Encoding(false));
             log("");
             log("Files that were searched, and what they were good for:");
             foreach (GameArchive mod in mods)
@@ -2365,7 +2439,7 @@ namespace MaleNpcBodies
                     }
                     foreach (Copier copier in copiers) Keep(copier);
                     foreach (var copy in copies) output[Hash.Path(copy.Key)] = copy.Value;
-                    list.Add(string.Join("\t", "W", model.Kind.Id, model.Kind.Label, model.Kind.Name, targets[best[0]], model.Kind.Bulge, model.Colours, model.Kind.Open));
+                    list.Add(Row.Of("W", model.Kind.Id, model.Kind.Label, model.Kind.Name, targets[best[0]], model.Kind.Bulge, model.Colours, model.Kind.Open));
                     for (int b = 1; b < best.Length; b++)
                         if (targets[best[b]] != targets[best[0]]) foreach (string path in bodies[b].Value) list.Add("V\t" + targets[best[0]] + "\t" + path + "\t" + targets[best[b]]);
                     log("Pants: " + model.Kind.Label + ", " + model.Kind.Name + (model.Kind.Bulge == "1" ? " with a bulge" : "") + (model.Kind.Open == "1" ? ", open in front" : "") + ", " + model.Colours.Split(',').Length + " colours"
@@ -2396,9 +2470,8 @@ namespace MaleNpcBodies
                             var line = Pants.MiddleLine(Groin.Triangles(file));
                             bool closed = Pants.AreWorn(points, line), open = !closed && Pants.IsOpen(points, line);
                             if (!closed && !open) return null;
-                            var colours = mesh.Skins.Where(Mesh.IsRealSkin).ToList();
-                            string text = Encoding.GetEncoding(28591).GetString(Oodle.Unpack(file.Segments[0].Data, file.Segments[0].Size));
-                            if (colours.Count == 0 || text.Contains("{variant") || text.Contains("{material") || Copier.Templates(file).Any(t => Copier.Fill(t, "") == null)) throw new Exception("its colours only exist while the game runs");
+                            List<string> colours = mesh.Skins.Where(Mesh.IsRealSkin).ToList();
+                            if (colours.Count == 0 || IsDynamic(file)) throw new Exception("its colours only exist while the game runs");
                             model = new Model { Kind = Pants.Describe(path, mod.Name), Path = path, Colours = string.Join(",", colours) };
                             model.Kind.Open = open ? "1" : "";
                         }

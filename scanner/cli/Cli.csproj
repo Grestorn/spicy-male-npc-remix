@@ -11,6 +11,6 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Program.cs;Questions.cs;..\ModFolders.cs;..\Mods.cs;..\BodyFinder.cs;..\Shrinker.cs" />
+    <Compile Include="Program.cs;Questions.cs;..\Worker.cs;..\ModFolders.cs;..\Mods.cs;..\BodyFinder.cs;..\Clothes.cs;..\Shrinker.cs" />
   </ItemGroup>
 </Project>

@@ -1,6 +1,6 @@
 # Spicy Male NPC Scanner
 
-A plugin for [RED4ext](https://www.nexusmods.com/cyberpunk2077/mods/2380) that finds body, skin, penis and pants mods and prepares them for the NPCs of
+A plugin for [RED4ext](https://www.nexusmods.com/cyberpunk2077/mods/2380) that finds body, skin, penis, pants and other clothes mods and prepares them for the NPCs of
 [Spicy Male NPC Remix](../README.md). Without that mod it does nothing. It has no window of its own: it is used from the menu of the mod.
 
 ## What it does
@@ -10,7 +10,9 @@ A plugin for [RED4ext](https://www.nexusmods.com/cyberpunk2077/mods/2380) that f
 3. It writes copies under paths of their own into one new archive, together with a list for the menu. The meshes are adjusted where needed, for example to the
    skin of other bodies.
 4. At the next start of the game, before the game opens its archives, it puts the new archive in the place of the last one.
-5. On request it makes this archive smaller: only what the user has ticked in the menu stays, with everything it needs. This is installed at the next start as well.
+5. It lists all other clothes in the mods, with the parts of the body they cover, but copies only those the user has chosen. They can be added to the archive or
+   taken away without another scan.
+6. On request it makes this archive smaller: only what the user has ticked in the menu stays, with everything it needs. This is installed at the next start as well.
 
 ## What it does not do
 
@@ -33,13 +35,14 @@ In the game folder, `<mod>` is `bin\x64\plugins\cyber_engine_tweaks\mods\spicy_m
 | `<mod>\scan status.txt` | written twice a second for the menu |
 | `<mod>\scanner.log` | the log, see below. Always written |
 | `<mod>\mod_scanner\mod_parts.txt` | the penis models found in mods, for troubleshooting |
-| `<mod>\bodies.txt` | the list for the menu |
+| `<mod>\bodies.txt` | the list for the menu: what is in the archive |
+| `<mod>\clothes.txt` | the list of all clothes that could be copied, see below. Written by every scan |
 | `archive\pc\mod\spicy-male-npc-remix.archive` | the copies. They are other authors' work: do not share this file |
 | `<mod>\bodies.next.txt`, `...archive.next` | a finished scan that waits for the next start |
 | the same with `.work`, `.work.new` or `.new` | while they are written. Rests of a scan that was interrupted are deleted |
 
 It reads `vortex.deployment*.json` in the game folder, `ModOrganizer.ini` in `%LOCALAPPDATA%\ModOrganizer\*` or beside a portable Mod Organizer, and `modlist.txt`
-of its profile, to find the folders. It reads the archives in these folders, in folders the user has added, in `<mod>\Put body mods here` and in the game. To unpack
+of its profile, to find the folders. Folders on the network (`\\server\...`) are not taken from these files, but the user can type them. It reads the archives in these folders, in folders the user has added, in `<mod>\Put body mods here` and in the game. To unpack
 and pack data it uses the Oodle library that comes with the game (`bin\x64\oo2ext_*_win64.dll`).
 
 ### Requests
@@ -52,17 +55,46 @@ A text file with one entry per line, written under another name and then renamed
 
 `folder` can be repeated. `cancel` alone stops the work.
 
+    clothes
+    id=1798716995-3
+    folder=H:\Games\mods\Cyberpunk 2077
+    clothes=76bffcd5a0ad0268
+    clothes=79fd8de97f240706:768
+    pair=76bffcd5a0ad0268+3d9c0300b093baa8
+
+changes only the clothes in the installed archive: afterwards it has those that are named, and everything else as before. `clothes` is an id from `clothes.txt`. The number
+after it is optional: the parts of the body, as bits, that the mod will hide below this piece, so that it does not have to fit there. `pair` names legs and the shoes they are worn with,
+also of different mods. If the legs belong inside the shoes, a copy of the legs without this part is made. Both kinds of lines can also be in the request for a `scan`.
+
     shrink
     id=1798716995-2
     body=Atlas - UV + UV MascV 4K Skin type0
     model=mnb\genitals\7afa3c2f5d3c6566.mesh
     pants=undies_boxer
+    clothes=76bffcd5a0ad0268
 
 names what stays, as it is called in `bodies.txt`: each line can be repeated. Everything else is removed.
 
-The status has lines `key=value`: `beat` (changes as long as the scanner runs), `task` (`scan` or `shrink`), `id` (of the request), `phase` (`ready`,
+The status has lines `key=value`: `beat` (changes as long as the scanner runs), `task` (`scan`, `clothes` or `shrink`), `id` (of the request), `phase` (`ready`,
 `scanning`, `done`, `cancelled`, `failed`), `stage`, `current`, `total`, `last` (line of the log), `message`, `installed` (what happened at the start), `scanned` (when the installed scan was made), `size` (of the installed archive in MB), `next` (1 if a finished
 scan waits for a restart) and `found` (mod manager and folder, separated by a tab).
+
+### The list of clothes
+
+`clothes.txt` has one entry per line, with its fields separated by tabs. The first line is `format` and `1`.
+
+- `O`: a piece. Its id, the mod, the file that describes its looks, its name there, the item, its slots, what the item is based on, the tags of the author, the parts of the body these
+  tags hide (as bits), how much of each part is behind cloth (in percent: chest, collar bones, belly, hips, thighs, calves, ankles, feet, upper arms, forearms, hands), whether it is
+  see-through (0 no, 1 maybe, 2 yes, in some colours), the room between cloth and skin in mm, how much of the cloth is inside the body in percent, and the colours.
+- `A`: a mesh of the piece: the id, the name of the component, the path, the parts of the mesh that are shown (as bits), and 1 if it is only shown together with other clothes.
+- `R`: a rule of the mod: the mod, a tag, a component, `hide`, `show` or `set`, and the parts of its mesh. It applies while something with this tag is worn.
+
+The scanner only reports facts. What belongs together, what is offered, and what is hidden is decided by the mod.
+
+In `bodies.txt`, the clothes that were copied have the same `O` and `A` lines, but with the path of the copy for the usual body. `F` has this path, the path of a body, and the version
+of the mesh for that body. `T` has the paths of legs, of shoes, and of these legs without what is inside the shoes.
+
+Left out are clothes for women, those that need joints NPCs do not have, and what takes the skin or the hair of V. The log says why.
 
 ### The log
 
@@ -84,7 +116,7 @@ names of what was removed, only for the menu. It is refused while another new ar
 ### Speed and memory
 
 It uses at most half of the processor and eight threads, with a lower priority than the game. With 312 archives, on an i9-13900K and with the files already in Windows' cache, a
-scan takes 20 seconds, or 30 with a single thread, and at most 0.7 GB of memory.
+scan takes 25 seconds and at most 1 GB of memory. Changing the clothes takes less than 10 seconds.
 
 ## scan_rules.txt
 
@@ -124,6 +156,7 @@ the Windows SDK have to be the same: MSVC 14.50.35717 and Windows SDK 10.0.26100
 | `ModFolders.cs` | the folders of the mod managers |
 | `Mods.cs` | the archives in them and their names |
 | `Shrinker.cs` | making the archive smaller |
+| `Clothes.cs` | clothes: listing, measuring, copying, legs inside shoes |
 | `BodyFinder.cs` | the scan: reading and writing archives, recognising, copying and fitting |
 | `cli/` | the program for development |
 
@@ -135,9 +168,11 @@ None of this is part of a download.
 
 - `python -m unittest discover -s tests` tests single functions and the search for folders with made-up installations.
 - `python tools/check_scanner.py <game folder> <folder with mods> <empty folder> <part of a mod's name>...` loads the DLL as RED4ext does, in a stand-in game folder: scan, cancel, quit in the
-  middle, install, recover from an interrupted installation. The real game and mods are only read.
-- `scanner.exe list <game folder> <folder with mods>... > list.txt` writes what would be scanned, and `scanner.exe scan list.txt <result folder> [<file for times>]` scans it outside of the game.
+  middle, install, recover from an interrupted installation, shrink, add clothes. The real game and mods are only read.
+- `scanner.exe start <folder>` does what the DLL does when the game starts and ends, for a folder with the mod in it, and shows the status.
+- `scanner.exe list <game folder> <folder with mods>... > list.txt` writes what would be scanned, and `scanner.exe scan list.txt <result folder> [<file for times> [<request file>]]` scans it outside of the game.
   `SCANNER_THREADS=1` in the environment shows how slow it is on a small processor.
+- `scanner.exe clothes list.txt <result folder> <empty folder> <request file>` changes the clothes in such a result.
 - `scanner.exe shrink <game folder> <result folder> <empty folder> <request file>` makes such a result smaller. `python tools/check_shrink.py <game folder> <result folder> <empty folder>` does it
   with several choices, and searches all files that are left for paths that lead nowhere.
 - `python tools/compare_scans.py <result folder> <result folder>` tells whether two results are the same. Scan with the same list before and after a change that should not alter the result.

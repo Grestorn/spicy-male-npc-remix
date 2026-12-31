@@ -19,7 +19,7 @@ CET = MOD / "bin/x64/plugins/cyber_engine_tweaks/mods/spicy_male_npc_remix"
 # Everything else, such as programs, scripts for Windows and other mods, does not belong into the mod.
 ALLOWED = {".lua", ".reds", ".txt", ".md"}
 # Written while the mod runs, not part of it.
-RUNTIME_FILES = {"report.txt", "history.txt", "excluded.txt", "outfits.txt", "settings.txt", "bodies.txt", "bodies.next.txt", "scan request.txt",
+RUNTIME_FILES = {"report.txt", "history.txt", "excluded.txt", "outfits.txt", "settings.txt", "bodies.txt", "bodies.next.txt", "clothes.txt", "scan request.txt",
                  "scan status.txt", "scan folders.txt", "mod_parts.txt", "scanner.log"}
 
 

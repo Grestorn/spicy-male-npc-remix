@@ -88,7 +88,7 @@ def main():
     # Something has to be missing, or nothing is written.
     (source / "bodies.txt").write_text(FAKE + lines, encoding="utf-8", newline="\n")
     fields = [line.split("\t") for line in lines.splitlines()]
-    names = sorted({("body", f[1]) for f in fields if f[0] in "BS"} | {("model", f[2]) for f in fields if f[0] == "G"} | {("pants", f[1]) for f in fields if f[0] == "W"})
+    names = sorted({("body", f[1]) for f in fields if f[0] in "BS"} | {("model", f[2]) for f in fields if f[0] == "G"} | {("pants", f[1]) for f in fields if f[0] == "W"} | {("clothes", f[1]) for f in fields if f[0] == "O"})
     oodle = ctypes.CDLL(str(next((game / "bin/x64").glob("oo2ext_*_win64.dll"))))
     before = index_of(old)
 
@@ -126,4 +126,5 @@ def main():
     print("All good.")
 
 
-main()
+if __name__ == "__main__":
+    main()

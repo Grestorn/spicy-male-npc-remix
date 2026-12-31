@@ -1,7 +1,7 @@
 # What the scanner knows about other mods. Each line: a keyword and its values, separated by tabs. Read by scanner/ (class Rules).
 # A new mod or another limit only needs a change here, not a new version of the scanner.
 # The number goes up when the scanner has to learn a new keyword. An older scanner then says that it is too old.
-format	1
+format	2
 
 # How names of downloads become names for the menu: first these replacements (pattern, replacement) ...
 download name	^(.+?)[\s_-]+\d{3,6}([\s_-].*)?$	$1
@@ -21,6 +21,25 @@ body	atlas
 
 # Pants supported by name: pattern of the path with the type in brackets, beginning of the id in the settings, name of the mod.
 pants	\\pkd_l1_\d+_undies_([a-z]+)\\	undies_	Undies
+
+# Tags of ArchiveXL with which an item hides parts of the body, and the numbers of these parts: 0 chest, 1 collar bones, 2 belly, 3 hips,
+# 4 thighs, 5 calves, 6 ankles, 7 feet, 8 upper arms, 9 forearms, 10 hands.
+hide tag	hide_Torso	0,1,2,3
+hide tag	hide_Chest	0
+hide tag	hide_CollarBone	1
+hide tag	hide_UpperAbdomen	2
+hide tag	hide_LowerAbdomen	3
+hide tag	hide_Legs	4,5,6,7
+hide tag	hide_Thighs	4
+hide tag	hide_Calves	5
+hide tag	hide_Ankles	6
+hide tag	hide_Feet	7
+hide tag	hide_Arms	8,9,10
+# Joints that clothes may use although the body of NPCs does not: they have them for their head and neck.
+clothes joint	^(Head|Neck1)$
+clothes joint	(?i)(neck|throat|jaw|sternocleidomastoid)
+# Materials of the game that are see-through. What they cover must not be hidden.
+see-through material	\\glass[^\\]*\.(mt|remt|mi)$
 
 # Penis models of other mods are recognised by their shape and by a word in their joints or in the whole file.
 joint word	penis
@@ -83,3 +102,13 @@ limit	skin files	1000
 # Pants that sink deeper into the usual body are not made for a man; from the second value on the menu says so. In millimetres.
 limit	pants too deep	15
 limit	pants noticeable	2
+# Clothes: how far most of the cloth should be from the skin, so that nothing comes through when he moves, in millimetres, and how
+# many percent of it may be inside the body. Of the versions that fulfil both, the closest one is used.
+limit	clothes room	6
+limit	clothes inside	2
+# With more than this inside the body, in percent, the clothes were made for another one and are left out.
+limit	clothes too deep	30
+# Legs are worn over the shoes if the shoe is wider than the leg by less than this, in millimetres. Otherwise what is inside the shoe is left out,
+# up to this far below its edge.
+limit	legs over shoes	-5
+limit	shoe edge	0.025

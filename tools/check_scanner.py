@@ -10,6 +10,8 @@ import sys
 import time
 from pathlib import Path
 
+from check_shrink import hash_of, index_of
+
 ROOT = Path(__file__).resolve().parents[1]
 DLL = ROOT / "scanner/bin/publish/SpicyMaleNpcScanner.dll"
 CLI = ROOT / "scanner/cli/bin/publish/scanner.exe"
@@ -49,6 +51,19 @@ def shrink(root):
         print(f"  {now['phase']}: {now['message']}")
 
 
+def clothes(root):
+    """Adds two pieces to the installed archive. The list of what can be copied is there at once."""
+    can = [line.split("\t") for line in (root / CET / "clothes.txt").read_text("utf-8").splitlines()]
+    pieces = [f[1] for f in can if f[0] == "O"][:2]
+    assert pieces, "the mods have no clothes"
+    send(root, "clothes", "id=1", "folder=" + str(root / "staging"), *("clothes=" + piece for piece in pieces))
+    end = time.time() + 60
+    while time.time() < end and ((now := status(root))["id"] != "1" or now["phase"] == "scanning"):
+        time.sleep(0.02)
+    assert (now["task"], now["phase"], now["next"]) == ("clothes", "done", "1"), now
+    print(f"  {now['phase']}: {now['message']}")
+
+
 def session(root, action):
     """One start of the 'game': load, use, unload."""
     kernel = c.WinDLL("kernel32", use_last_error=True)
@@ -70,6 +85,8 @@ def session(root, action):
     print(f"  loaded in {(time.perf_counter() - began) * 1000:.0f} ms, new archive: {status(root)['installed']}")
     if action == "shrink":
         shrink(root)
+    elif action == "clothes":
+        clothes(root)
     elif action != "look":
         send(root, "scan", "id=1", "folder=" + (str(root / "gone") if action == "wrong" else str(root / "staging")))
         stages, began, end = [], time.perf_counter(), time.time() + 100
@@ -167,9 +184,21 @@ def main():
         assert (marks.count("B"), marks.count("S"), marks.count("W")) == (1, 0, 0) and marks.count("X") > 5, marks
         shutil.copy2(big / menu.name, menu)
         shutil.copy2(big / result.name, result)
+        # Clothes are added to it, and nothing else changes.
+        lines = menu.read_text("utf-8").splitlines()
+        run(root, "clothes", "nothing new")
+        run(root, "look", "installed")
+        more = menu.read_text("utf-8").splitlines()
+        added = [line for line in more if line[:2] in ("O\t", "A\t", "F\t", "T\t")]
+        assert [line for line in more if line not in added] == lines and sum(line[0] == "O" for line in added) == 2, added
+        assert abs(menu.stat().st_mtime - scanned) < 1
+        there = index_of(result)
+        assert all(hash_of(line.split("\t")[3].encode()) in there for line in added if line[0] == "A"), "a mesh is missing"
+        shutil.copy2(big / menu.name, menu)
+        shutil.copy2(big / result.name, result)
         # The log of the scan is still there after more starts, with what every file was good for.
         log = (root / CET / "scanner.log").read_text("utf-8")
-        assert "---- Scan. " in log and "Files that were searched" in log and "The scan took" in log, log
+        assert "---- Scan. " in log and "Files that were searched" in log and "It took" in log, log
         # The program for the tests has to find the same.
         found = subprocess.run([CLI, "list", str(root), str(root / "staging")], capture_output=True, encoding="utf-8", check=True).stdout
         other, own = root / "cli", root / "dll"
@@ -179,6 +208,7 @@ def main():
         (other / "list.txt").write_text(found, encoding="utf-8")
         subprocess.run([CLI, "scan", str(other / "list.txt"), str(other)], check=True)
         assert (other / "bodies.txt").read_bytes() == menu.read_bytes(), "another list"
+        assert (other / "clothes.txt").read_bytes() == (root / CET / "clothes.txt").read_bytes(), "other clothes"
         assert (other / "result.archive").read_bytes() == result.read_bytes(), "another archive"
         print("All good.")
     finally:
