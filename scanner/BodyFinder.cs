@@ -158,14 +158,17 @@ namespace MaleNpcBodies
         public static string Clean(string text) { return text.Any(char.IsControl) ? new string(text.Select(c => char.IsControl(c) ? ' ' : c).ToArray()) : text; }
     }
 
-    // The compression library that ships with the game.
+    // The compression library that ships with the game. It is the copy the game itself uses, with the game's functions for memory. In game
+    // 2.5 these stop the game when they are called, so the library always gets all the memory it needs from here.
     public static class Oodle
     {
         [DllImport("kernel32", SetLastError = true, CharSet = CharSet.Unicode)] static extern IntPtr LoadLibrary(string path);
         [DllImport("kernel32", CharSet = CharSet.Ansi)] static extern IntPtr GetProcAddress(IntPtr module, string name);
         delegate long Decompress(byte[] source, long size, byte[] target, long targetSize, int fuzz, int crc, int verbose,
-            IntPtr a, long b, IntPtr c, IntPtr d, IntPtr e, long f, int thread);
-        delegate long Compress(int codec, byte[] source, long size, byte[] target, int level, IntPtr a, IntPtr b, IntPtr c, IntPtr d, long e);
+            IntPtr a, long b, IntPtr c, IntPtr d, IntPtr memory, long memorySize, int thread);
+        delegate long Compress(int codec, byte[] source, long size, byte[] target, int level, IntPtr a, IntPtr b, IntPtr c, IntPtr memory, long memorySize);
+        delegate int MemoryNeeded(int codec, long size);
+        static int unpackMemory;
         static Decompress decompress;
         static Compress compress;
 
@@ -176,7 +179,14 @@ namespace MaleNpcBodies
             if (module == IntPtr.Zero) throw new Exception("The game's Oodle library was not found in bin\\x64.");
             decompress = (Decompress)Marshal.GetDelegateForFunctionPointer(GetProcAddress(module, "OodleLZ_Decompress"), typeof(Decompress));
             compress = (Compress)Marshal.GetDelegateForFunctionPointer(GetProcAddress(module, "OodleLZ_Compress"), typeof(Compress));
+            // For every codec and every size.
+            unpackMemory = ((MemoryNeeded)Marshal.GetDelegateForFunctionPointer(GetProcAddress(module, "OodleLZDecoder_MemorySizeNeeded"), typeof(MemoryNeeded)))(-1, -1);
+            if (unpackMemory <= 0) throw new Exception("The game's Oodle library does not say how much memory it needs.");
         }
+
+        // The library has no function that tells this. Measured with version 7 and level 4: up to 1 MB, and a table of about four times the
+        // size of the data, a power of two and at most 64 MB. With less than it needs, the library would ask the game.
+        static long PackMemory(long size) { return (4L << 20) + Math.Min(64L << 20, (long)System.Numerics.BitOperations.RoundUpToPowerOf2((ulong)size * 4)); }
 
         public static byte[] Unpack(byte[] data, int size)
         {
@@ -184,8 +194,13 @@ namespace MaleNpcBodies
             var body = new byte[data.Length - 8];
             Buffer.BlockCopy(data, 8, body, 0, body.Length);
             var target = new byte[size + 64];
-            if (decompress(body, body.Length, target, size, 1, 0, 0, IntPtr.Zero, 0, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, 0, 3) != size)
-                throw new Exception("A file could not be unpacked.");
+            IntPtr memory = Marshal.AllocHGlobal(unpackMemory);
+            try
+            {
+                if (decompress(body, body.Length, target, size, 1, 0, 0, IntPtr.Zero, 0, IntPtr.Zero, IntPtr.Zero, memory, unpackMemory, 3) != size)
+                    throw new Exception("A file could not be unpacked.");
+            }
+            finally { Marshal.FreeHGlobal(memory); }
             Array.Resize(ref target, size);
             return target;
         }
@@ -193,7 +208,10 @@ namespace MaleNpcBodies
         public static byte[] Pack(byte[] data)
         {
             var target = new byte[data.Length + 65536];
-            long written = compress(8, data, data.Length, target, 4, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, 0);
+            long written, memorySize = PackMemory(data.Length);
+            IntPtr memory = Marshal.AllocHGlobal((IntPtr)memorySize);
+            try { written = compress(8, data, data.Length, target, 4, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, memory, memorySize); }
+            finally { Marshal.FreeHGlobal(memory); }
             if (written <= 0) throw new Exception("A file could not be packed.");
             var result = new byte[written + 8];
             BitConverter.GetBytes(0x4B52414Bu).CopyTo(result, 0);

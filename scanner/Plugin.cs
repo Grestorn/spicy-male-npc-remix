@@ -38,7 +38,7 @@ namespace SpicyScanner
             info->Name = Marshal.StringToHGlobalUni("Spicy Male NPC Scanner");
             info->Author = Marshal.StringToHGlobalUni("Grestorn");
             info->Sdk = new SemVer { Minor = 5 };
-            info->Version = new SemVer { Major = 1 };
+            info->Version = new SemVer { Major = 1, Patch = 1 };
             // "Independent": works with every version of the game.
             info->Runtime = new FileVer { Major = 0xFFFF, Minor = 0xFFFF, Build = 0xFFFF, Revision = 0xFFFF };
         }

@@ -2022,7 +2022,7 @@ public class BodyTweaksService extends ScriptableService {
         this.m_notReady += 1;
         return;
       }
-      part.mesh = ResourceAsyncRef.FromPath(reskinned);
+      part.mesh *= reskinned;
       BodyTweaksService.AddDependency(part, dependencies);
       this.CountMan(body, isBig);
       return;
@@ -2066,7 +2066,7 @@ public class BodyTweaksService extends ScriptableService {
       i += 1;
     }
 
-    part.mesh = ResourceAsyncRef.FromPath(body.m_meshes[0].m_path);
+    part.mesh *= body.m_meshes[0].m_path;
     part.chunkMask = body.m_meshes[0].Mask(visible);
     part.id = CreateCRUID(NameToHash(StringToName(NameToString(part.name) + "_mnbt_body")));
     BodyTweaksService.AddDependency(part, dependencies);
@@ -2079,7 +2079,7 @@ public class BodyTweaksService extends ScriptableService {
     let part: ref<entSkinnedMeshComponent> = new entSkinnedMeshComponent();
     part.name = StringToName(NameToString(body.name) + NameToString(suffix));
     part.id = CreateCRUID(NameToHash(part.name));
-    part.mesh = ResourceAsyncRef.FromPath(path);
+    part.mesh *= path;
     part.meshAppearance = body.meshAppearance;
     part.chunkMask = mask;
     part.isEnabled = body.isEnabled;

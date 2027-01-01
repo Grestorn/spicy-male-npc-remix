@@ -1,0 +1,53 @@
+MODS WE DEPEND ON
+As of 2027-01-01. "Tested" is what was installed when the mod ran in the game.
+
+REQUIRED
+
+RED4ext - loads Codeware and our scanner
+  Nexus     https://www.nexusmods.com/cyberpunk2077/mods/2380
+  Releases  https://github.com/wopss/RED4ext/releases
+  2.51      1.32.0 or newer (tested: 1.32.3)
+  2.5       1.31.0 or 1.31.1
+
+Codeware - changes the men while the game builds them, used by our redscript
+  Nexus     https://www.nexusmods.com/cyberpunk2077/mods/7780
+  Releases  https://github.com/psiberx/cp2077-codeware/releases
+  2.51      1.22.0 or newer (tested: 1.23.1)
+  2.5       1.21.6
+
+Cyber Engine Tweaks (CET) - menu and hotkeys
+  Nexus     https://www.nexusmods.com/cyberpunk2077/mods/107
+  Releases  https://github.com/maximegmd/CyberEngineTweaks/releases
+  2.51      1.39.2 or newer (tested: 1.40.0)
+  2.5       1.38.0 to 1.39.0
+
+redscript - compiles our scripts
+  Nexus     https://www.nexusmods.com/cyberpunk2077/mods/1511
+  Releases  https://github.com/jac3km4/redscript/releases
+  Both      0.5.32 or newer
+
+Spicy Male NPC Scanner - our own, the second file on our page
+  2.51      1.0.0 or newer
+  2.5       1.0.1 (test release). 1.0.0 stops the game during the scan: Oodle asked the game for memory, which 2.5 does not allow.
+            On 2.51 Codeware (1.22.0 or newer) replaces these functions of the game, so 1.0.0 works there.
+            Needs RED4ext.
+
+OPTIONAL
+
+ArchiveXL - colours of some pants and of Bag of Dicks
+  Nexus     https://www.nexusmods.com/cyberpunk2077/mods/4198
+  Releases  https://github.com/psiberx/cp2077-archive-xl/releases
+  2.51      1.29.0 or newer (tested: 1.29.6)
+  2.5       1.28.13
+
+Body, skin, penis and pants mods: see the list in mod-page.txt.
+
+GAME 2.5
+- Not tested in the game yet. The versions come from the release notes of these mods.
+- The first upload of 2.0.0 does not work there: it used ResourceAsyncRef.FromPath, which came with Codeware 1.22.0. Replaced on 2027-01-01,
+  the script now compiles with Codeware 1.21.6 as well.
+
+AFTER A GAME PATCH
+- RED4ext, Codeware, CET and ArchiveXL usually need a new version, sometimes redscript too. Wait for them, then test.
+- Check our script: python tools/check_redscript.py "<game folder>"
+- New functions of Codeware shut out players on older patches, because older versions of Codeware do not have them.

@@ -64,8 +64,22 @@ def clothes(root):
     print(f"  {now['phase']}: {now['message']}")
 
 
+def forbid_memory_calls(root):
+    """Oodle with the game's functions for memory, which stop game 2.5 when they are called. The scanner gets the same copy of the library."""
+    def stop(*_):
+        print("  Oodle asked the game for memory, this ends game 2.5", flush=True)
+        os._exit(99)
+    oodle = c.WinDLL(str(next((root / "bin/x64").glob("oo2ext_*_win64.dll"))))
+    kinds = c.CFUNCTYPE(c.c_void_p, c.c_int64, c.c_int32), c.CFUNCTYPE(None, c.c_void_p)
+    functions = [kind(stop) for kind in kinds]
+    oodle.OodleCore_Plugins_SetAllocators.argtypes = kinds
+    oodle.OodleCore_Plugins_SetAllocators(*functions)
+    return functions
+
+
 def session(root, action):
     """One start of the 'game': load, use, unload."""
+    kept = forbid_memory_calls(root)  # noqa: F841, Python must not free them
     kernel = c.WinDLL("kernel32", use_last_error=True)
     kernel.LoadLibraryExW.restype = kernel.GetProcAddress.restype = c.c_void_p
     kernel.LoadLibraryExW.argtypes = [c.c_wchar_p, c.c_void_p, c.c_uint32]
@@ -218,4 +232,5 @@ def main():
                 os.rmdir(link)
 
 
-main()
+if __name__ == "__main__":
+    main()
