@@ -1,7 +1,8 @@
 """Load the scanner as RED4ext does, in a stand-in game folder, and use it like the menu.
 
 Usage: check_scanner.py <folder of the game> <folder with mods> <empty folder for the stand-in> <part of a mod's name>...
-The stand-in links to the game's archives and the mods, which are only read. Everything is written into the stand-in."""
+The stand-in links to the game's archives and the mods, which are only read. Everything is written into the stand-in.
+With the path of the old DLL, SpicyMaleNpcScanner.dll, in OLD_SCANNER in the environment, it is loaded too, as if it had not been uninstalled."""
 import ctypes as c
 import os
 import shutil
@@ -13,7 +14,9 @@ from pathlib import Path
 from check_shrink import hash_of, index_of
 
 ROOT = Path(__file__).resolve().parents[1]
-DLL = ROOT / "scanner/bin/publish/SpicyMaleNpcScanner.dll"
+DLL = ROOT / "scanner/bin/publish/SpicyMaleNpcRemix.dll"
+PLUGIN = "red4ext/plugins/SpicyMaleNpcRemix"
+OLD = "red4ext/plugins/SpicyMaleNpcScanner/SpicyMaleNpcScanner.dll"
 CLI = ROOT / "scanner/cli/bin/publish/scanner.exe"
 CET = "bin/x64/plugins/cyber_engine_tweaks/mods/spicy_male_npc_remix"
 RESULT = "archive/pc/mod/spicy-male-npc-remix.archive"
@@ -26,16 +29,16 @@ class Info(c.Structure):
 def status(root):
     for _ in range(300):
         try:
-            return dict(line.split("=", 1) for line in (root / CET / "scan status.txt").read_text("utf-8").splitlines())
+            return dict(line.split("=", 1) for line in (root / CET / "scanner status.txt").read_text("utf-8").splitlines())
         except (OSError, ValueError):
             time.sleep(0.01)
     raise SystemExit("the status cannot be read")
 
 
 def send(root, *lines):
-    new = root / CET / "scan request.new"
+    new = root / CET / "scanner request.new"
     new.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    new.rename(root / CET / "scan request.txt")
+    new.rename(root / CET / "scanner request.txt")
 
 
 def shrink(root):
@@ -85,17 +88,26 @@ def session(root, action):
     kernel.LoadLibraryExW.argtypes = [c.c_wchar_p, c.c_void_p, c.c_uint32]
     kernel.GetProcAddress.argtypes = [c.c_void_p, c.c_char_p]
     kernel.FreeLibrary.argtypes = [c.c_void_p]
-    (root / CET / "scan status.txt").unlink(missing_ok=True)
+    (root / CET / "scanner status.txt").unlink(missing_ok=True)
     began = time.perf_counter()
-    module = kernel.LoadLibraryExW(str(root / "red4ext/plugins/SpicyMaleNpcScanner" / DLL.name), None, 8)
+    module = kernel.LoadLibraryExW(str(root / PLUGIN / DLL.name), None, 8)
     assert module, c.get_last_error()
     find = lambda name, kind: kind(kernel.GetProcAddress(module, name))
     assert find(b"Supports", c.CFUNCTYPE(c.c_uint32))() == 0
     info = Info()
     find(b"Query", c.CFUNCTYPE(None, c.POINTER(Info)))(c.byref(info))
-    assert (info.name, list(info.runtime)) == ("Spicy Male NPC Scanner", [0xFFFF] * 4)
+    assert (info.name, list(info.runtime)) == ("Spicy Male NPC Remix Scanner", [0xFFFF] * 4)
     main = find(b"Main", c.CFUNCTYPE(c.c_bool, c.c_void_p, c.c_uint8, c.c_void_p))
     assert main(module, 0, None)
+    # RED4ext loads the plugins one after the other, by name.
+    old = None
+    if (root / OLD).exists():
+        old = kernel.LoadLibraryExW(str(root / OLD), None, 8)
+        assert old, c.get_last_error()
+        old_main = c.CFUNCTYPE(c.c_bool, c.c_void_p, c.c_uint8, c.c_void_p)(kernel.GetProcAddress(old, b"Main"))
+        assert old_main(old, 0, None)
+        print("  the old scanner runs as well")
+    assert status(root)["old"] == str(int(old is not None))
     print(f"  loaded in {(time.perf_counter() - began) * 1000:.0f} ms, new archive: {status(root)['installed']}")
     if action == "shrink":
         shrink(root)
@@ -129,17 +141,24 @@ def session(root, action):
     began = time.perf_counter()
     assert main(module, 1, None)
     kernel.FreeLibrary(module)
+    if old:
+        assert old_main(old, 1, None)
+        kernel.FreeLibrary(old)
     print(f"  unloaded in {(time.perf_counter() - began) * 1000:.0f} ms")
 
 
 def run(root, action, installed):
     print(action)
+    log = root / CET / "scanner.log"
+    before = log.stat().st_size if log.exists() else 0
     # A process of its own, whose exit code shows whether it ended cleanly.
     code = subprocess.run([sys.executable, __file__, "session", str(root), action], timeout=130).returncode
     assert code == 0, f"exit code {code:#x}"
-    log = (root / CET / "scanner.log").read_text("utf-8")
     # It holds earlier starts as well.
-    assert f"New archive: {installed}" in log.rsplit("The game was started", 1)[1], log
+    new = log.read_bytes()[before:].decode("utf-8")
+    assert f"New archive: {installed}" in new, new
+    # Every request is done once, also if the old scanner runs as well.
+    assert new.count("Request: ") == {"look": 0, "scan": 2, "cancel": 2, "shrink": 2}.get(action, 1), new
     leftovers = [file.name for folder in (root / CET, root / "archive/pc/mod") for file in folder.iterdir() if ".work" in file.name]
     assert not leftovers, leftovers
 
@@ -149,9 +168,12 @@ def main():
         return session(Path(sys.argv[2]), sys.argv[3])
     game, mods, root = map(Path, sys.argv[1:4])
     assert not root.exists() or not any(root.iterdir()), "The stand-in folder must be empty."
-    for folder in ("bin/x64", "archive/pc/mod", "red4ext/plugins/SpicyMaleNpcScanner", CET + "/mod_scanner", "staging"):
+    for folder in ("bin/x64", "archive/pc/mod", PLUGIN, CET + "/mod_scanner", "staging"):
         (root / folder).mkdir(parents=True)
-    shutil.copy(DLL, root / "red4ext/plugins/SpicyMaleNpcScanner")
+    shutil.copy(DLL, root / PLUGIN)
+    if old := os.environ.get("OLD_SCANNER"):
+        (root / OLD).parent.mkdir()
+        shutil.copy(old, root / OLD)
     for library in (game / "bin/x64").glob("oo2ext_*_win64.dll"):
         shutil.copy(library, root / "bin/x64")
     (root / "bin/x64/Cyberpunk2077.exe").touch()

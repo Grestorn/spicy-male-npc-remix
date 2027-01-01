@@ -26,11 +26,11 @@ redscript - compiles our scripts
   Releases  https://github.com/jac3km4/redscript/releases
   Both      0.5.32 or newer
 
-Spicy Male NPC Scanner - our own, the second file on our page
-  2.51      1.0.0 or newer
-  2.5       1.0.1 or newer. 1.0.0 stops the game during the scan: Oodle asked the game for memory, which 2.5 does not allow.
+Our scanner - part of our download since 2.0.1, needs RED4ext
+  Both      1.1.0
+  Before    A file of its own, "Spicy Male NPC Scanner" 1.0.0 and 1.0.1. On 2.5, 1.0.0 stops the game during the scan: Oodle asked the game for memory, which 2.5 does not allow.
             On 2.51 Codeware (1.22.0 or newer) replaces these functions of the game, so 1.0.0 works there.
-            Needs RED4ext.
+            If it is still installed it does no harm: it gets no requests any more. The menu asks to uninstall it.
 
 OPTIONAL
 
@@ -43,8 +43,8 @@ ArchiveXL - colours of some pants and of Bag of Dicks
 Body, skin, penis and pants mods: see the list in mod-page.txt.
 
 GAME 2.5
-- Confirmed by a user on 2027-01-01, with scanner 1.0.1. Not tested by us. The versions come from the release notes of these mods.
-- The first upload of 2.0.0 does not work there: it used ResourceAsyncRef.FromPath, which came with Codeware 1.22.0. Replaced on 2027-01-01,
+- Confirmed by a user on 2027-01-01, with the test files (scanner 1.0.1), not yet with 2.0.1. Not tested by us. The versions come from the release notes of these mods.
+- The first upload of 2.0.0 does not work there: it used ResourceAsyncRef.FromPath, which came with Codeware 1.22.0. Replaced in 2.0.1,
   the script now compiles with Codeware 1.21.6 as well.
 
 AFTER A GAME PATCH

@@ -24,6 +24,9 @@ namespace SpicyScanner
         // The folders of the mod managers, as lines of the status.
         volatile string[] found = new string[0];
         int beat;
+        // Up to 1.0.1 the scanner was a download of its own. It still runs if it was not uninstalled, so the request and the status have
+        // other names than before: it gets no requests and does not write into this status.
+        bool isOldInstalled;
 
         public Worker(string game)
         {
@@ -43,13 +46,15 @@ namespace SpicyScanner
         {
             // Without the mod itself there is nothing to do.
             if (!File.Exists(Path.Combine(folder, "init.lua"))) return;
+            isOldInstalled = File.Exists(Path.Combine(game, "red4ext\\plugins\\SpicyMaleNpcScanner\\SpicyMaleNpcScanner.dll"));
             Trim();
             Log("---- The game was started. Scanner " + typeof(Worker).Assembly.GetName().Version.ToString(3) + ", mod " + ModVersion() + ", game folder " + game);
             try { if (Install()) installed = "installed"; }
             catch (Exception e) { installed = "failed: " + e.Message; }
             Log("New archive: " + installed);
+            if (isOldInstalled) Log("The old, separate scanner is still installed. It is not needed any more.");
             // A request from an earlier session is not meant any more.
-            try { File.Delete(Path.Combine(folder, "scan request.txt")); } catch (Exception e) { Log("Old request: " + e.Message); }
+            try { File.Delete(Path.Combine(folder, "scanner request.txt")); } catch (Exception e) { Log("Old request: " + e.Message); }
             thread = new Thread(Loop) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "Spicy scanner" };
             pulse = new Thread(Pulse) { IsBackground = true, Name = "Spicy scanner status" };
             thread.Start();
@@ -85,7 +90,7 @@ namespace SpicyScanner
         // The only one that reads requests, so that "cancel" also arrives during the work.
         void Pulse()
         {
-            string request = Path.Combine(folder, "scan request.txt");
+            string request = Path.Combine(folder, "scanner request.txt");
             for (int i = 0; !stop.Wait(250); i++)
             {
                 try
@@ -206,12 +211,12 @@ namespace SpicyScanner
         void Report()
         {
             var lines = new List<string> { "beat=" + beat, "task=" + task, "id=" + id, "phase=" + phase, "stage=" + Work.Stage, "current=" + Work.Current, "total=" + Work.Total,
-                "last=" + last, "message=" + message, "installed=" + installed, "next=" + (File.Exists(nextList) ? 1 : 0),
+                "last=" + last, "message=" + message, "installed=" + installed, "old=" + (isOldInstalled ? 1 : 0), "next=" + (File.Exists(nextList) ? 1 : 0),
                 // The list keeps its time when it is moved, so this is when the installed scan was made.
                 "scanned=" + (File.Exists(list) ? File.GetLastWriteTime(list).ToString("yyyy-MM-dd HH:mm") : ""),
                 "size=" + (File.Exists(archive) ? new FileInfo(archive).Length / 1000000 : 0) };
             lines.AddRange(found);
-            string file = Path.Combine(folder, "scan status.txt");
+            string file = Path.Combine(folder, "scanner status.txt");
             // Messages can contain line breaks, which would start another entry.
             File.WriteAllLines(file + ".new", lines.Select(l => l.Replace('\r', ' ').Replace('\n', ' ')));
             // The menu may be reading the old one at this moment.

@@ -35,10 +35,10 @@ namespace SpicyScanner
         static void Query(PluginInfo* info)
         {
             // RED4ext still reads the names after unloading, so they are never freed.
-            info->Name = Marshal.StringToHGlobalUni("Spicy Male NPC Scanner");
+            info->Name = Marshal.StringToHGlobalUni("Spicy Male NPC Remix Scanner");
             info->Author = Marshal.StringToHGlobalUni("Grestorn");
             info->Sdk = new SemVer { Minor = 5 };
-            info->Version = new SemVer { Major = 1, Patch = 1 };
+            info->Version = new SemVer { Major = 1, Minor = 1 };
             // "Independent": works with every version of the game.
             info->Runtime = new FileVer { Major = 0xFFFF, Minor = 0xFFFF, Build = 0xFFFF, Revision = 0xFFFF };
         }

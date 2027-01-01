@@ -30,7 +30,7 @@ switch (args.FirstOrDefault())
         worker.Start();
         System.Threading.Thread.Sleep(1000);
         worker.Stop();
-        Console.Write(File.ReadAllText(Path.Combine(args[1], @"bin\x64\plugins\cyber_engine_tweaks\mods\spicy_male_npc_remix\scan status.txt")));
+        Console.Write(File.ReadAllText(Path.Combine(args[1], @"bin\x64\plugins\cyber_engine_tweaks\mods\spicy_male_npc_remix\scanner status.txt")));
         break;
     case "resolve":
         foreach (string text in args.Skip(2)) Console.WriteLine(ModFolders.Resolve(text, args[1], out string problem) ?? "! " + problem);

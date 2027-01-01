@@ -1136,7 +1136,7 @@ class MenuTest(unittest.TestCase):
                 self.assertTrue(any("very limited way" in text for text in texts), texts)
                 self.assertIn("Looking for the scanner ...", texts)
                 Path("bodies.txt").write_text(BODIES)
-                Path("scan status.txt").write_text("beat=1\nscanned=2026-12-29 20:00\n")
+                Path("scanner status.txt").write_text("beat=1\nscanned=2026-12-29 20:00\n")
                 lua, texts = start()
                 lua.execute("events.onUpdate(0.6) texts = {} events.onDraw()")
                 texts = list(lua.eval("texts").values())
@@ -1153,7 +1153,7 @@ class MenuTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             os.chdir(folder)
             try:
-                request, state, beat = Path("scan request.txt"), Path("scan status.txt"), [0]
+                request, state, beat = Path("scanner request.txt"), Path("scanner status.txt"), [0]
 
                 def report(**values):
                     beat[0] += 1
@@ -1174,7 +1174,7 @@ class MenuTest(unittest.TestCase):
 
                 lua = start()
                 report()
-                missing = 'The scanner is not running. It is a download of its own: install "Spicy Male NPC Scanner" and RED4ext, then restart the game.'
+                missing = 'The scanner is not running. Check that RED4ext is installed, then restart the game.'
                 # A status that never changes is left from an earlier session.
                 for _ in range(12):
                     texts = draw()
@@ -1182,6 +1182,13 @@ class MenuTest(unittest.TestCase):
                 self.assertIn("The scanner is missing", texts)
                 report()
                 self.assertNotIn(missing, draw())
+                # The separate scanner of the first version.
+                old = 'Please uninstall the separate "Spicy Male NPC Scanner". This mod now contains it.'
+                self.assertNotIn(old, draw())
+                report(old=1)
+                self.assertIn(old, draw())
+                report(old=0)
+                self.assertNotIn(old, draw())
                 self.assertIs(lua.eval("labels['H:\\\\M\u00f6ds  (Vortex)##folder1']"), True)
                 draw("""typed = ' "D:\\\\more mods" ' press = 'Add folder'""")
                 draw("press = 'Scan now'")
@@ -1256,7 +1263,7 @@ class MenuTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             os.chdir(folder)
             try:
-                request, state = Path("scan request.txt"), Path("scan status.txt")
+                request, state = Path("scanner request.txt"), Path("scanner status.txt")
                 bag = "G\tBag, variant %d\tmnb\\genitals\\g3.mesh\t900\t1x1x1\t0\t\t%d\t\t\t\n"
                 Path("bodies.txt").write_text(BODIES + bag % (1, 1) + bag % (2, 2) + "G\tOther\tmnb\\genitals\\g4.mesh\t900\t1x1x1\n"
                     "G\tthe game's own (hidden)\tmnb\\genitals\\g5.mesh\t900\t1x1x1\t1\t\t0\n"

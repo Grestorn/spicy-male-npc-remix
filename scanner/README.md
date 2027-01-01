@@ -1,7 +1,7 @@
-# Spicy Male NPC Scanner
+# The scanner of Spicy Male NPC Remix
 
 A plugin for [RED4ext](https://www.nexusmods.com/cyberpunk2077/mods/2380) that finds body, skin, penis, pants and other clothes mods and prepares them for the NPCs of
-[Spicy Male NPC Remix](../README.md). Without that mod it does nothing. It has no window of its own: it is used from the menu of the mod.
+[Spicy Male NPC Remix](../README.md). Without that mod it does nothing. It has no window of its own: it is used from the menu of the mod, and comes with it.
 
 ## What it does
 
@@ -28,11 +28,11 @@ In the game folder, `<mod>` is `bin\x64\plugins\cyber_engine_tweaks\mods\spicy_m
 
 | File | Use |
 |---|---|
-| `red4ext\plugins\SpicyMaleNpcScanner\SpicyMaleNpcScanner.dll` | the scanner, its only file |
+| `red4ext\plugins\SpicyMaleNpcRemix\SpicyMaleNpcRemix.dll` | the scanner, its only file |
 | `<mod>\mod_scanner\scan_rules.txt` | read: what it knows about other mods, see below. Comes with the mod |
 | `<mod>\mod_scanner\game_parts.txt` | read: the penis models of the game, see below. Comes with the mod. Written anew if an update of the game has changed them |
-| `<mod>\scan request.txt` | written by the menu, read and deleted by the scanner |
-| `<mod>\scan status.txt` | written twice a second for the menu |
+| `<mod>\scanner request.txt` | written by the menu, read and deleted by the scanner |
+| `<mod>\scanner status.txt` | written twice a second for the menu |
 | `<mod>\scanner.log` | the log, see below. Always written |
 | `<mod>\mod_scanner\mod_parts.txt` | the penis models found in mods, for troubleshooting |
 | `<mod>\bodies.txt` | the list for the menu: what is in the archive |
@@ -44,6 +44,12 @@ In the game folder, `<mod>` is `bin\x64\plugins\cyber_engine_tweaks\mods\spicy_m
 It reads `vortex.deployment*.json` in the game folder, `ModOrganizer.ini` in `%LOCALAPPDATA%\ModOrganizer\*` or beside a portable Mod Organizer, and `modlist.txt`
 of its profile, to find the folders. Folders on the network (`\\server\...`) are not taken from these files, but the user can type them. It reads the archives in these folders, in folders the user has added, in `<mod>\Put body mods here` and in the game. To unpack
 and pack data it uses the Oodle library that comes with the game (`bin\x64\oo2ext_*_win64.dll`).
+
+### The separate scanner
+
+With 2.0.0 of the mod, the scanner was a download of its own: `SpicyMaleNpcScanner.dll`, 1.0.0 and 1.0.1. If it is still installed, both run. That does no harm, because the
+request and the status had other names then: the old one waits for requests that never come. At the start both would put a waiting scan in its place, and the second finds nothing
+left to do. The menu asks the user to uninstall it.
 
 ### Requests
 
@@ -76,7 +82,7 @@ also of different mods. If the legs belong inside the shoes, a copy of the legs 
 names what stays, as it is called in `bodies.txt`: each line can be repeated. Everything else is removed.
 
 The status has lines `key=value`: `beat` (changes as long as the scanner runs), `task` (`scan`, `clothes` or `shrink`), `id` (of the request), `phase` (`ready`,
-`scanning`, `done`, `cancelled`, `failed`), `stage`, `current`, `total`, `last` (line of the log), `message`, `installed` (what happened at the start), `scanned` (when the installed scan was made), `size` (of the installed archive in MB), `next` (1 if a finished
+`scanning`, `done`, `cancelled`, `failed`), `stage`, `current`, `total`, `last` (line of the log), `message`, `installed` (what happened at the start), `old` (1 if the separate scanner is still installed), `scanned` (when the installed scan was made), `size` (of the installed archive in MB), `next` (1 if a finished
 scan waits for a restart) and `found` (mod manager and folder, separated by a tab).
 
 ### The list of clothes
@@ -141,7 +147,7 @@ Needs Windows, Python 3, the .NET SDK in the version named in `global.json`, and
 
     python tools/build.py
 
-This writes `dist/SpicyMaleNpcScanner.zip`, `dist/SpicyMaleNpcRemix.zip` and the program for development, `scanner/cli/bin/publish/scanner.exe`. The DLL is compiled to native code
+This writes `dist/SpicyMaleNpcRemix.zip` and the program for development, `scanner/cli/bin/publish/scanner.exe`. The DLL is compiled to native code
 (.NET Native AOT), so users need no .NET. At the first build, the SDK downloads its compiler and runtime from nuget.org. No other packages are used.
 
 **Checking a published file:** the same source gives the same DLL, byte for byte, in whatever folder it is built. The build prints the SHA-256 checksums. Besides the SDK, the linker and
@@ -168,7 +174,7 @@ None of this is part of a download.
 
 - `python -m unittest discover -s tests` tests single functions and the search for folders with made-up installations.
 - `python tools/check_scanner.py <game folder> <folder with mods> <empty folder> <part of a mod's name>...` loads the DLL as RED4ext does, in a stand-in game folder: scan, cancel, quit in the
-  middle, install, recover from an interrupted installation, shrink, add clothes. The real game and mods are only read.
+  middle, install, recover from an interrupted installation, shrink, add clothes. With `OLD_SCANNER=<path of the old DLL>` in the environment it runs next to the separate scanner. The real game and mods are only read.
 - `scanner.exe start <folder>` does what the DLL does when the game starts and ends, for a folder with the mod in it, and shows the status.
 - `scanner.exe list <game folder> <folder with mods>... > list.txt` writes what would be scanned, and `scanner.exe scan list.txt <result folder> [<file for times> [<request file>]]` scans it outside of the game.
   `SCANNER_THREADS=1` in the environment shows how slow it is on a small processor.

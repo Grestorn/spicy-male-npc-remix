@@ -1150,19 +1150,19 @@ local function toggleOutfit()
 	showMessage('Outfit saved: ' .. look)
 end
 
--- The scanner is a DLL for RED4ext and a download of its own. The two talk through files in this folder: "scan request.txt" from
--- here, "scan status.txt" from there. One table, because Lua allows only 200 local names in a file.
+-- The scanner is a DLL for RED4ext. The two talk through files in this folder: "scanner request.txt" from here, "scanner status.txt"
+-- from there. One table, because Lua allows only 200 local names in a file.
 local Scanner = { status = {}, found = {}, folders = {}, off = {}, typed = '', quiet = 0, wait = 0, age = 0, isSeen = false }
 
 function Scanner.send(lines)
 	-- os.rename does not replace files, and the DLL deletes a request when it has read it.
-	local pending = io.open('scan request.txt', 'r')
+	local pending = io.open('scanner request.txt', 'r')
 	if pending then pending:close() return false end
-	local file = io.open('scan request.new', 'w')
+	local file = io.open('scanner request.new', 'w')
 	if not file then return false end
 	file:write(table.concat(lines, '\n') .. '\n')
 	file:close()
-	return os.rename('scan request.new', 'scan request.txt') and true or false
+	return os.rename('scanner request.new', 'scanner request.txt') and true or false
 end
 
 -- Nothing was ever found. The game's own penis models count, so this is only so before the first scan.
@@ -1179,7 +1179,7 @@ function Scanner.update(delta)
 	Scanner.age = Scanner.age + math.min(delta, 0.5)
 	if Scanner.wait > 0 then return end
 	Scanner.wait = 0.5
-	local file = io.open('scan status.txt', 'r')
+	local file = io.open('scanner status.txt', 'r')
 	if not file then return end
 	local status, found = {}, {}
 	for line in file:lines() do
@@ -1463,7 +1463,7 @@ local NOT_SCANNED = 'Nothing found yet. Scan your mods first, in the tab "Settin
 function Scanner.drawMissing()
 	-- It takes a moment until the first sign of life.
 	if Scanner.age < 5 then return note('Looking for the scanner ...') end
-	warn('The scanner is not running. It is a download of its own: install "Spicy Male NPC Scanner" and RED4ext, then restart the game.')
+	warn('The scanner is not running. Check that RED4ext is installed, then restart the game.')
 end
 
 local SCAN_HINT = 'Takes about half a minute on a fast PC, and longer on others.\nThe game may run less smoothly during that time.'
@@ -1561,6 +1561,9 @@ function Scanner.drawSection()
 	heading('Scanning for available and usable mods')
 	ImGui.SetWindowFontScale(1)
 	local isFirst, isAlive = Scanner.isNeeded(), Scanner.isAlive()
+	if isAlive and Scanner.status.old == '1' then
+		warn('Please uninstall the separate "Spicy Male NPC Scanner". This mod now contains it.')
+	end
 	if isFirst then
 		-- The banner says the rest.
 		if not isAlive then return note('Nothing has been scanned yet, see above.') end

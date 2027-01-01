@@ -54,16 +54,19 @@ Everything spicy is optional. At first men are topless and nobody is naked. Four
 [list]
 [*][url=https://www.nexusmods.com/cyberpunk2077/mods/107]Cyber Engine Tweaks[/url][/*]
 [*][url=https://www.nexusmods.com/cyberpunk2077/mods/1511]redscript[/url][/*]
-[*][url=https://www.nexusmods.com/cyberpunk2077/mods/7780]Codeware[/url], which needs [url=https://www.nexusmods.com/cyberpunk2077/mods/2380]RED4ext[/url][/*]
-[*]Spicy Male NPC Scanner, which finds your mods. It is a second download in the file list of this page.[/*]
+[*][url=https://www.nexusmods.com/cyberpunk2077/mods/7780]Codeware[/url][/*]
+[*][url=https://www.nexusmods.com/cyberpunk2077/mods/2380]RED4ext[/url], for Codeware and the scanner of this mod[/*]
 [*]Optional but recommended: [url=https://www.nexusmods.com/cyberpunk2077/mods/4198]ArchiveXL[/url]. Some pants (such as Classic Swim Trunks) and Bag of Dicks need it for their colours. Without it, the scan leaves them out.[/*]
 [*]Body, skin and penis mods for male V, best several of them. [b]None are included.[/b] See the list of mods I tested below.[/*]
 [/list]
-Made and tested with game version 2.51.
+Made and tested with game version 2.51. It also works with 2.5, if you have the versions of the mods above that were made for 2.5.
+
+[size=4][b]Update from 2.0.0: uninstall the separate scanner[/b][/size]
+Since 2.0.1 the scanner is part of this mod. Please [b]uninstall "Spicy Male NPC Scanner"[/b] in your mod manager. You do not have to scan again, and your settings stay.
 
 [size=4][b]Installation[/b][/size]
 [list=1]
-[*]Install and enable this mod and the Spicy Male NPC Scanner with your mod manager.[/*]
+[*]Install and enable this mod with your mod manager.[/*]
 [*]Install all the body and skin mods you like in your mod manager as well, but [b]do not enable them[/b]. Only the body and the skin that V should have are enabled, if any. If your mod manager enables new mods by itself, disable them again. A download alone is not enough, the mod has to be installed.[/*]
 [*]Start the game and open the Cyber Engine Tweaks overlay with the key you chose for it. Cyber Engine Tweaks asks for that key when you start the game with it for the first time. You can do this in the main menu.[/*]
 [*]Press [b]Scan now[/b], the big orange button at the bottom of the tab "Settings" in the window "Spicy Male NPC Remix". The staging folder of Vortex or Mod Organizer 2 is found by itself, and you can add other folders. The scan runs in the background. It takes about half a minute on a fast PC, and longer on others.[/*]
@@ -136,6 +139,9 @@ What men look like without this mod. If a skin mod is enabled in your mod manage
 [b]Do I have to enable all these body mods?[/b]
 No, please do not, they would conflict with each other. Installed is enough. The exception is Bag of Dicks: enable it before you start the scan and keep it enabled.
 
+[b]The menu says that the scanner is missing.[/b]
+Check that RED4ext is installed and that this file exists in your game folder: red4ext\plugins\SpicyMaleNpcRemix\SpicyMaleNpcRemix.dll. If both are there, look into the logs of RED4ext in red4ext\logs.
+
 [b]A mod is missing after the scan, or the scan fails.[/b]
 Look at the log file bin\x64\plugins\cyber_engine_tweaks\mods\spicy_male_npc_remix\scanner.log in your game folder. It says what was found in every file, and what was left out and why. If that does not help, send me the file. It contains the paths of your mods.
 
@@ -143,7 +149,7 @@ Look at the log file bin\x64\plugins\cyber_engine_tweaks\mods\spicy_male_npc_rem
 Aim at him and use the hotkey "Pause and show the body of the man in the crosshair". Please post what the window shows, that helps me most. If I ask for more, tick "Write report.txt and history.txt" at the end of the tab "Characters" and send me these files from the folder of the mod. Until it is fixed, you can block his look with the other hotkey. Hotkeys are set in the overlay under "Bindings".
 
 [b]How do I uninstall it?[/b]
-Remove it and the scanner with your mod manager. Then delete the folder bin\x64\plugins\cyber_engine_tweaks\mods\spicy_male_npc_remix, if it is still there, and archive\pc\mod\spicy-male-npc-remix.archive.
+Remove it with your mod manager. Then delete the folder bin\x64\plugins\cyber_engine_tweaks\mods\spicy_male_npc_remix, if it is still there, and archive\pc\mod\spicy-male-npc-remix.archive.
 
 [size=4][b]Credits[/b][/size]
 [list]

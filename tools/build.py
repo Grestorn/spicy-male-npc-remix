@@ -1,7 +1,7 @@
-"""Build both downloads into dist/: SpicyMaleNpcRemix.zip (the mod) and SpicyMaleNpcScanner.zip (the DLL).
+"""Build the download, dist/SpicyMaleNpcRemix.zip: the mod with its scanner.
 
-    python tools/build.py          both, and the program for the tests
-    python tools/build.py --mod    only the mod, which needs no .NET SDK
+    python tools/build.py          everything, and the program for the tests
+    python tools/build.py --mod    with the DLL of the last build, which needs no .NET SDK
 
 The same source gives the same files. The checksums at the end can be compared with those of a published version."""
 import argparse
@@ -15,12 +15,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MOD, SCANNER, DIST = ROOT / "mod", ROOT / "scanner", ROOT / "dist"
+DLL = SCANNER / "bin/publish/SpicyMaleNpcRemix.dll"
 CET = MOD / "bin/x64/plugins/cyber_engine_tweaks/mods/spicy_male_npc_remix"
 # Everything else, such as programs, scripts for Windows and other mods, does not belong into the mod.
 ALLOWED = {".lua", ".reds", ".txt", ".md"}
 # Written while the mod runs, not part of it.
-RUNTIME_FILES = {"report.txt", "history.txt", "excluded.txt", "outfits.txt", "settings.txt", "bodies.txt", "bodies.next.txt", "clothes.txt", "scan request.txt",
-                 "scan status.txt", "scan folders.txt", "mod_parts.txt", "scanner.log"}
+RUNTIME_FILES = {"report.txt", "history.txt", "excluded.txt", "outfits.txt", "settings.txt", "bodies.txt", "bodies.next.txt", "clothes.txt", "scanner request.txt",
+                 "scanner status.txt", "scan folders.txt", "mod_parts.txt", "scanner.log"}
 
 
 def pack(name, date, files):
@@ -53,7 +54,7 @@ def build_scanner():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--mod", action="store_true", help="only the mod, without the scanner")
+    parser.add_argument("--mod", action="store_true", help="do not build the scanner again")
     options = parser.parse_args()
 
     version, *date = re.search(r"^## ([\d.]+) \((\d+)-(\d+)-(\d+)\)", (CET / "CHANGELOG.md").read_text(encoding="utf-8"), re.M).groups()
@@ -66,9 +67,10 @@ def main():
         raise SystemExit("These files do not belong into the mod: " + ", ".join(foreign))
     if not options.mod:
         build_scanner()
-        dll = SCANNER / "bin/publish/SpicyMaleNpcScanner.dll"
-        print(f"{hashlib.sha256(dll.read_bytes()).hexdigest()}  {dll}")
-        pack("SpicyMaleNpcScanner.zip", date, {"red4ext/plugins/SpicyMaleNpcScanner/SpicyMaleNpcScanner.dll": dll})
+    elif not DLL.exists() or any(file.stat().st_mtime > DLL.stat().st_mtime for file in (*SCANNER.glob("*.cs"), SCANNER / "Scanner.csproj")):
+        raise SystemExit("The scanner has changed since the last build. Build without --mod.")
+    print(f"{hashlib.sha256(DLL.read_bytes()).hexdigest()}  {DLL}")
+    files["red4ext/plugins/SpicyMaleNpcRemix/SpicyMaleNpcRemix.dll"] = DLL
     pack("SpicyMaleNpcRemix.zip", date, files)
     print("Version of the mod:", version)
 
