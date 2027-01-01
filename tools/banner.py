@@ -1,8 +1,9 @@
 """Make the banner for the Nexus page: docs/banner-2.png (1300x372).
 
 Each panel is a crop of one screenshot, slanted like the old banner. Nexus
-prints its own title over the bottom of the header image, so all text stays
-in the upper left. Change the times in P to use different pictures:
+shows the image in its real size and prints its own path and title over it,
+from LEFT and BOTTOM on. Our text starts at the same left edge and has to end
+above them, otherwise the script stops. Change the times in P to use different pictures:
 
     python tools/banner.py
 """
@@ -11,6 +12,7 @@ import glob
 
 W, H, S = 1300, 372, 2
 SLANT = 62
+LEFT, BOTTOM = 20, 225  # where the text of Nexus starts, measured on the page
 # time in the screenshot name, centre x, top, bottom, brightness
 P = [('00.18.11', 1100, 85, 790, 1.15), ('00.08.09', 1190, 0, 690, 1.2), ('00.22.53', 1610, 85, 640, 1.0),
      ('00.19.28', 1130, 20, 710, 1.35), ('23.59.55', 800, 150, 610, 1.1)]
@@ -38,7 +40,12 @@ def font(size, name):
     f.set_variation_by_name(name)
     return f
 
-def text(x, y, s, f, colour, glow):
+def text(y, s, f, colour, glow):
+    # Letters have different gaps at their left side, so place the visible edge.
+    left, _, _, bottom = f.getbbox(s, anchor='ls')
+    x = LEFT - left / S
+    if y + bottom / S > BOTTOM - 12:
+        raise SystemExit(f'"{s}" is too low, the text of Nexus would cover it')
     if glow:
         g = Image.new('RGB', im.size)
         ImageDraw.Draw(g).text((x * S, y * S), s, font=f, fill=colour, anchor='ls')
@@ -47,8 +54,8 @@ def text(x, y, s, f, colour, glow):
     ImageDraw.Draw(im).text((x * S, y * S), s, font=f, fill=colour, anchor='ls')
 
 bold, semi = 'Bold Condensed', 'SemiBold Condensed'
-text(36, 108, 'SPICY', font(118, bold), (255, 62, 84), True)
-text(36, 168, 'MALE NPC REMIX', font(58, bold), (255, 222, 20), True)
-text(36, 218, 'Mix bodies and skins from your mods', font(26, semi), (235, 235, 240), False)
-text(36, 254, 'Clothes optional', font(26, semi), (90, 215, 225), False)
+text(91, 'SPICY', font(106, bold), (255, 62, 84), True)
+text(143, 'MALE NPC REMIX', font(54, bold), (255, 222, 20), True)
+text(177, 'Mix bodies and skins from your mods', font(25, semi), (235, 235, 240), False)
+text(206, 'Clothes optional', font(25, semi), (90, 215, 225), False)
 im.resize((W, H), Image.LANCZOS).save('docs/banner-2.png')
