@@ -82,8 +82,10 @@ Classic Swim Trunks) and Bag of Dicks need it for their colours. Without it, the
 - The hotkey "Pause and show the body of the man in the crosshair" (assign it under Bindings) shows body, skin, penis model, look and why a man was left alone, and stops
   the game until it is pressed again. Meanwhile the view can be turned, and the window follows the square in the middle of the screen.
   Men looked at for a second, and the last one, are written to `history.txt` if that is switched on.
-- "Apply to men nearby" in the window, or the hotkey for it, gives the current settings to the men within 100 m. Another hotkey does it for the
-  man in the crosshair only. Each man wears another look for about two seconds and then gets his own again. The dead and people in
+- "Apply to men nearby" in the window, or the hotkey for it, gives the current settings to the men within 100 m,
+  the nearest first. Pressed again meanwhile, it starts over with the men who are near now. The hotkey "New random choice
+  for the man in the crosshair" also rolls the dice again: each time he gets another mix, unless his outfit is saved. He does not have
+  to wait for the others. Each man wears another look for about two seconds and then gets his own again. The dead and people in
   vehicles are left out. Avoid saving meanwhile: the save could keep the look in between.
 - Teenager and youngster groups are left alone entirely. Named men with the standard body are affected, V is not.
 

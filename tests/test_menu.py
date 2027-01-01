@@ -80,6 +80,7 @@ bridge = { ClearBodies = function() sentBodies = {} end,
            WatchRebuild = function(_, who, ticket) if who.reason then return who.reason end
              for _, other in pairs(watched) do if other == who or other.own == who.own then return 'busy' end end
              watched[ticket], who.rebuilds, who.applied = who, 0, false return '' end,
+           Reroll = function(_, ticket) local who = watched[ticket] who.rolls = (who.rolls or 0) + 1 end,
            StopWatching = function(_, ticket) assert(watched[ticket]) watched[ticket] = nil end,
            Rebuilds = function(_, ticket) return isSilent and 0 or watched[ticket].rebuilds end,
            IsApplied = function(_, ticket) return watched[ticket].applied end, RebuildNote = function() return 'note' end,
@@ -485,6 +486,88 @@ class MenuTest(unittest.TestCase):
                 wait(5)
                 self.assertEqual(asked("a"), [])
                 self.assertIn("Left alone: another skeleton", history())
+            finally:
+                os.chdir(previous)
+
+    def test_the_man_in_the_crosshair_does_not_wait_for_the_others(self):
+        previous = os.getcwd()
+        with tempfile.TemporaryDirectory() as folder:
+            os.chdir(folder)
+            try:
+                Path("settings.txt").write_text("logging=1\n")
+                lua = LuaRuntime()
+                lua.execute(STUBS)
+                lua.execute((MOD / "init.lua").read_text(encoding="utf-8"))
+                lua.execute("""events.onInit() events.onUpdate(0) nearby = {}
+                    for index = 1, 30 do nearby[index] = newMan(index, 'look' .. index) end
+                    hotkeys.apply_all() for _ = 1, 15 do events.onUpdate(0.1) end""")
+                begun = lambda: lua.eval("(function() local count = 0 for _, who in ipairs(nearby) do if #who.asked > 0 then count = count + 1 end end return count end)()")
+                self.assertEqual(begun(), 10)
+                # All places are taken, and the last one in the list still begins at once. Nobody else does.
+                lua.execute("for index, who in ipairs(nearby) do if #who.asked == 0 then man = who end end hotkeys.rebuild_test() for _ = 1, 3 do events.onUpdate(0.1) end")
+                self.assertEqual((lua.eval("#man.asked"), begun()), (1, 11))
+                # Only he gets another random choice.
+                self.assertEqual(lua.eval("(function() local sum = 0 for _, who in ipairs(nearby) do sum = sum + (who.rolls or 0) end return sum * 10 + man.rolls end)()"), 11)
+                # Everyone gets his turn, and nobody twice.
+                lua.execute("for _ = 1, 400 do events.onUpdate(0.1) end")
+                self.assertTrue(lua.eval("(function() for _, who in ipairs(nearby) do if #who.asked ~= 2 then return false end end return true end)()"))
+                self.assertIn("Applied to 30 men", Path("history.txt").read_text())
+            finally:
+                os.chdir(previous)
+
+    def test_a_new_run_replaces_the_last_one(self):
+        previous = os.getcwd()
+        # Pressed again while the first ten are on the way to the look in between, and while they get their own back.
+        for seconds, turns in ((1.5, 1), (3.5, 2)):
+            with tempfile.TemporaryDirectory() as folder:
+                os.chdir(folder)
+                try:
+                    Path("settings.txt").write_text("logging=1\n")
+                    lua = LuaRuntime()
+                    lua.execute(STUBS)
+                    lua.execute((MOD / "init.lua").read_text(encoding="utf-8"))
+                    wait = lambda time: lua.execute(f"for _ = 1, {round(time * 10)} do events.onUpdate(0.1) end")
+                    asked = lambda first, last: [lua.eval(f"#men[{index}].asked") for index in range(first, last + 1)]
+                    lua.execute("""events.onInit() events.onUpdate(0) men, nearby = {}, {}
+                        for index = 1, 40 do men[index] = newMan(index, 'look' .. index) end
+                        for index = 1, 20 do nearby[index] = men[index] end hotkeys.apply_all()""")
+                    wait(seconds)
+                    self.assertEqual(asked(1, 20), [turns] * 10 + [0] * 10)
+                    # V has moved on: 11 to 20 are out of reach, 21 to 40 are near.
+                    lua.execute("nearby = {} for index = 1, 10 do nearby[index] = men[index] end for index = 21, 40 do nearby[#nearby + 1] = men[index] end hotkeys.apply_all()")
+                    history = lambda: Path("history.txt").read_text()
+                    self.assertIn("stopped by a new run, not finished: 20, applied before: 0", history())
+                    self.assertIn("apply to all nearby: 30", history())
+                    wait(60)
+                    # Those on the way back may have the old settings, so they get another turn.
+                    self.assertEqual(asked(1, 10), [2 * turns] * 10)
+                    self.assertEqual(asked(11, 20), [0] * 10)
+                    self.assertEqual(asked(21, 40), [2] * 20)
+                    self.assertIn("Applied to 30 men", history())
+                    self.assertEqual(len(lua.eval("watched")), 0)
+                    self.assertTrue(lua.eval("men[1].look == 'look1' and men[10].look == 'look10'"))
+                finally:
+                    os.chdir(previous)
+
+    def test_a_new_run_begins_with_the_nearest(self):
+        previous = os.getcwd()
+        with tempfile.TemporaryDirectory() as folder:
+            os.chdir(folder)
+            try:
+                lua = LuaRuntime()
+                lua.execute(STUBS)
+                lua.execute((MOD / "init.lua").read_text(encoding="utf-8"))
+                lua.execute("""events.onInit() events.onUpdate(0) nearby = {}
+                    for index = 1, 30 do nearby[index] = newMan(index, 'look' .. index) end
+                    hotkeys.apply_all() for _ = 1, 15 do events.onUpdate(0.1) end
+                    Game.GetPlayer = function() return { GetWorldPosition = function() return { x = 1000, y = 0, z = 0 } end } end
+                    for index, who in ipairs(nearby) do who.GetWorldPosition = function() return { x = index, y = 0, z = 0 } end end
+                    hotkeys.apply_all()
+                    for _ = 1, 100 do
+                      events.onUpdate(0.1)
+                      for index = 11, 30 do if not firstOne and #nearby[index].asked > 0 then firstOne = index end end
+                    end""")
+                self.assertEqual(lua.eval("firstOne"), 30)
             finally:
                 os.chdir(previous)
 

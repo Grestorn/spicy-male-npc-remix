@@ -83,6 +83,9 @@ public class BodyTweaksService extends ScriptableService {
   private let m_componentsAdded: Int32;
   private let m_skippedSkins: array<String>;
   private let m_watched: array<ref<WatchedMan>>;
+  // The men the user gave another random choice, and how often.
+  private let m_rerolled: array<Uint64>;
+  private let m_rerolls: array<Uint64>;
   // Everyone who appeared. The game reports them from several threads, so the list is locked.
   private let m_people: array<wref<NPCPuppet>>;
   private let m_peopleLock: RWLock;
@@ -778,9 +781,9 @@ public class BodyTweaksService extends ScriptableService {
       return;
     }
 
-    // The same man keeps his body as long as he exists.
+    // The same man keeps his body as long as he exists, unless the user asks for another one.
     let id: Uint64 = isRebuild ? watched.m_id : BodyTweaksService.HashOf(builder.GetEntityID());
-    let seed: Uint64 = id + NameToHash(builder.GetAppearanceName());
+    let seed: Uint64 = this.SeedOf(id, builder.GetAppearanceName());
     // Read before ShowBody adds parts: it changes a body it added itself.
     let templateComponents: array<ref<IComponent>> = BodyTweaksService.TemplateParts(template);
     let appearanceComponents: array<ref<IComponent>>;
@@ -962,6 +965,28 @@ public class BodyTweaksService extends ScriptableService {
   private func Watched(ticket: Int32) -> ref<WatchedMan> {
     for man in this.m_watched { if man.m_ticket == ticket { return man; } }
     return null;
+  }
+
+  // His next rebuild chooses anew. Later ones keep that choice.
+  public func Reroll(ticket: Int32) -> Void {
+    let man: ref<WatchedMan> = this.Watched(ticket);
+    if !IsDefined(man) { return; }
+    let index: Int32 = ArrayFindFirst(this.m_rerolled, man.m_id);
+    if index >= 0 {
+      this.m_rerolls[index] += 1ul;
+    } else {
+      ArrayPush(this.m_rerolled, man.m_id);
+      ArrayPush(this.m_rerolls, 1ul);
+    }
+  }
+
+  // Only while locked. The factor is a prime, so that each time another body is chosen, and all of them in turn.
+  // Tried out together with the factors given to Draw: with others, some men never get certain clothes.
+  private func SeedOf(id: Uint64, look: CName) -> Uint64 {
+    let seed: Uint64 = id + NameToHash(look);
+    let index: Int32 = ArrayFindFirst(this.m_rerolled, id);
+    if index >= 0 { seed += this.m_rerolls[index] * 4073259833ul; }
+    return seed;
   }
 
   public func StopWatching(ticket: Int32) -> Void {
@@ -1821,7 +1846,7 @@ public class BodyTweaksService extends ScriptableService {
     RWLock.Acquire(this.m_lock);
     let index: Int32 = ArrayFindFirst(this.m_reasonLooks, puppet.GetCurrentAppearanceName());
     if index >= 0 { reason = this.m_lookReasons[index]; }
-    let seed: Uint64 = BodyTweaksService.HashOf(puppet.GetEntityID()) + NameToHash(puppet.GetCurrentAppearanceName());
+    let seed: Uint64 = this.SeedOf(BodyTweaksService.HashOf(puppet.GetEntityID()), puppet.GetCurrentAppearanceName());
     this.m_saved = this.SavedFor(puppet.GetCurrentAppearanceName());
     // Reasons are kept for each look, but another man in the same look can belong to another share.
     let clothing: Int32 = this.ShareOf(seed);

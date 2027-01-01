@@ -39,6 +39,7 @@ public class BodyTweaksBridge extends ScriptableSystem {
   public func Describe(target: ref<GameObject>) -> String { return BodyTweaksService.Get().Describe(target); }
   public func Info(target: ref<GameObject>) -> array<String> { return BodyTweaksService.Get().Info(target); }
   public func WatchRebuild(target: ref<GameObject>, ticket: Int32) -> String { return BodyTweaksService.Get().WatchRebuild(target, ticket); }
+  public func Reroll(ticket: Int32) -> Void { let service: ref<BodyTweaksService> = BodyTweaksService.Locked(); service.Reroll(ticket); service.Unlock(); }
   public func StopWatching(ticket: Int32) -> Void { let service: ref<BodyTweaksService> = BodyTweaksService.Locked(); service.StopWatching(ticket); service.Unlock(); }
   public func Rebuilds(ticket: Int32) -> Int32 { let service: ref<BodyTweaksService> = BodyTweaksService.Locked(); let result: Int32 = service.Rebuilds(ticket); service.Unlock(); return result; }
   public func IsApplied(ticket: Int32) -> Bool { let service: ref<BodyTweaksService> = BodyTweaksService.Locked(); let result: Bool = service.IsApplied(ticket); service.Unlock(); return result; }

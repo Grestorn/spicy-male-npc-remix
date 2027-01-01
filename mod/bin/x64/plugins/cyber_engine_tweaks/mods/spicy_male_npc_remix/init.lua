@@ -897,21 +897,28 @@ end
 
 -- Applying the current settings to men who are already there. The game only builds a man again for another look, so he gets
 -- one and then his own again. 'Cycle' is the game's word for the next look.
--- waiting: {id, key}. running, by key: id, look (his own), step ('away' or 'back'), waited (since the step began), quiet (since
--- anything changed), seen, rebuilds, stepRebuilds, ticket (his number for the script), isRetried.
+-- waiting: {id, key, isFirst (the player picked him), isNew (he gets another random choice)}. running, by key: id, look (his own), step ('away' or 'back'), waited (since
+-- the step began), quiet (since anything changed), seen, rebuilds, stepRebuilds, ticket (his number for the script), isRetried.
 local waiting, running = {}, {}
 -- What the message at the end says. isAnnounced: the player asked for it, so it is also shown when all went well.
 local function newBatch() return { done = 0, failed = 0, gone = 0, isAnnounced = false } end
 local batch, lastTicket = newBatch(), 0
-local NEARBY_METRES, MOST_AT_ONCE, START_SECONDS = 100, 10, 0.1
+-- MOST_PICKED: so many more may run if the player picked them, so that they need not wait for a place.
+local NEARBY_METRES, MOST_AT_ONCE, MOST_PICKED, START_SECONDS = 100, 10, 3, 0.1
 -- A rebuild that begins while the parts of the last one are still loading can crash the game.
 -- NO_NEWS_SECONDS: a changed look counts from then on, even if the script saw no rebuild.
 local QUIET_SECONDS, NO_NEWS_SECONDS, GIVE_UP_SECONDS = 2, 4, 8
 local sinceStart = 0
 
+local function isWaiting(key)
+	for _, other in ipairs(waiting) do if other.key == key then return true end end
+	return false
+end
+
+-- Each man once, also if he is being changed and waits for another turn.
 local function countLeft()
 	local count = #waiting
-	for _ in pairs(running) do count = count + 1 end
+	for key in pairs(running) do if not isWaiting(key) then count = count + 1 end end
 	return count
 end
 
@@ -921,11 +928,19 @@ local function wearLook(man, look)
 end
 
 -- A man who is being changed right now may wait for another turn, because the settings can have changed since.
-local function enqueue(man)
+-- isFirst: the player picked him, so he comes before everyone else, also if he was waiting already.
+local function enqueue(man, isFirst, isNew)
 	local id = man:GetEntityID()
 	local key = tostring(id.hash)
-	for _, other in ipairs(waiting) do if other.key == key then return end end
-	waiting[#waiting + 1] = { id = id, key = key }
+	for index, other in ipairs(waiting) do
+		if other.key == key then
+			if not isFirst then return end
+			isNew = isNew or other.isNew
+			table.remove(waiting, index)
+			break
+		end
+	end
+	table.insert(waiting, isFirst and 1 or #waiting + 1, { id = id, key = key, isFirst = isFirst, isNew = isNew })
 end
 
 -- The nearest first. looks: only men who wear one of these, or nil for everyone.
@@ -937,7 +952,8 @@ local function enqueueNearby(bridge, looks)
 		local job = running[tostring(man:GetEntityID().hash)]
 		-- Someone in between wears a look that is not his.
 		local look = job and job.look or man:GetCurrentAppearanceName().value
-		if not looks or looks[look] then
+		-- Who is still on the way to the look in between gets the new settings on the way back.
+		if (not looks or looks[look]) and not (job and job.step == 'away') then
 			local there = man:GetWorldPosition()
 			men[#men + 1] = { man = man, far = (there.x - here.x) ^ 2 + (there.y - here.y) ^ 2 + (there.z - here.z) ^ 2 }
 		end
@@ -950,6 +966,14 @@ local function applyToAll()
 	hideInfo()
 	local bridge = getBridge()
 	if not bridge then return end
+	-- A new run replaces the last one and begins with the nearest again. Men being changed still get their own look back, and those
+	-- the player picked keep their place.
+	if countLeft() > 0 then
+		logChoice('stopped by a new run, not finished: ' .. countLeft() .. ', applied before: ' .. batch.done)
+		local picked = {}
+		for _, other in ipairs(waiting) do if other.isFirst then picked[#picked + 1] = other end end
+		waiting, batch = picked, newBatch()
+	end
 	enqueueNearby(bridge)
 	isDirty = false
 	local left = countLeft()
@@ -965,16 +989,20 @@ local function applyToOne()
 	hideInfo()
 	local bridge, man = getBridge(), target()
 	if not bridge or not man then return showMessage('Nobody in the crosshair') end
-	enqueue(man)
+	enqueue(man, true, true)
 	batch.isAnnounced = true
-	showMessage('Applying the settings to the man in the crosshair...')
+	local job = running[tostring(man:GetEntityID().hash)]
+	local isKept = kept[job and job.look or man:GetCurrentAppearanceName().value]
+	showMessage(isKept and 'His outfit is saved, so he keeps it.' or 'New random choice for the man in the crosshair...')
 end
 
--- Starts the first man whose look nobody else is getting right now.
-local function startNext(bridge)
+-- Starts the first man whose look nobody else is getting right now. onlyPicked: the places for the others are taken.
+local function startNext(bridge, onlyPicked)
 	local index = 1
 	while index <= #waiting do
 		local nextUp = waiting[index]
+		-- The picked ones are all at the front.
+		if onlyPicked and not nextUp.isFirst then return end
 		local man = Game.FindEntityByID(nextUp.id)
 		local reason = running[nextUp.key] and 'busy' or man and bridge:WatchRebuild(man, lastTicket + 1) or 'gone'
 		-- Started twice, the look in between would be taken for his own.
@@ -985,6 +1013,7 @@ local function startNext(bridge)
 			if reason == '' then
 				local look = man:GetCurrentAppearanceName().value
 				lastTicket = lastTicket + 1
+				if nextUp.isNew then bridge:Reroll(lastTicket) end
 				running[nextUp.key] = { ticket = lastTicket, id = nextUp.id, look = look, step = 'away', waited = 0, quiet = 0, seen = look, rebuilds = 0, stepRebuilds = 0 }
 				wearLook(man, 'Cycle')
 				return
@@ -992,17 +1021,19 @@ local function startNext(bridge)
 				batch.gone = batch.gone + 1
 			else
 				batch.reason = reason
+				-- The message at the end only tells it if he was the only one.
+				if nextUp.isFirst then showMessage('Left alone: ' .. reason) end
 			end
 		end
 	end
 end
 
--- True when he is finished.
-local function advance(bridge, job, delta)
+-- True when he is finished. Only his last turn is counted.
+local function advance(bridge, key, job, delta)
 	local man, rebuilds = Game.FindEntityByID(job.id), bridge:Rebuilds(job.ticket)
 	-- Only then may it end early. Everyone else has to get his own look back.
 	if not man then
-		batch.gone = batch.gone + 1
+		if not isWaiting(key) then batch.gone = batch.gone + 1 end
 		return true
 	end
 	job.waited, job.quiet = job.waited + delta, job.quiet + delta
@@ -1022,7 +1053,9 @@ local function advance(bridge, job, delta)
 		return false
 	end
 	local isDone = look == job.look and bridge:IsApplied(job.ticket)
-	if isDone then batch.done = batch.done + 1 else batch.failed = batch.failed + 1 end
+	if not isWaiting(key) then
+		if isDone then batch.done = batch.done + 1 else batch.failed = batch.failed + 1 end
+	end
 	logChoice((isDone and 'applied to ' or 'NOT applied to ') .. job.look .. ', he wears ' .. look .. ', ' .. bridge:RebuildNote(job.ticket))
 	return true
 end
@@ -1049,7 +1082,7 @@ local function updateRebuilds(delta)
 	if Game.GetSystemRequestsHandler():IsGamePaused() then return end
 	local count = 0
 	for key, job in pairs(running) do
-		if advance(bridge, job, delta) then
+		if advance(bridge, key, job, delta) then
 			bridge:StopWatching(job.ticket)
 			running[key] = nil
 		else
@@ -1057,9 +1090,9 @@ local function updateRebuilds(delta)
 		end
 	end
 	sinceStart = sinceStart + delta
-	if sinceStart >= START_SECONDS and count < MOST_AT_ONCE then
+	if sinceStart >= START_SECONDS and count < MOST_AT_ONCE + MOST_PICKED then
 		sinceStart = 0
-		startNext(bridge)
+		startNext(bridge, count >= MOST_AT_ONCE)
 	end
 	if countLeft() == 0 then endBatch() end
 end
@@ -1085,7 +1118,7 @@ local function toggleExcluded()
 	showMessage((on and 'Blocked: ' or 'Unblocked: ') .. look)
 	writeExcluded()
 	-- The block is about the look, so the others who wear it change as well.
-	enqueue(man)
+	enqueue(man, true)
 	enqueueNearby(bridge, { [look] = true })
 end
 
@@ -1259,7 +1292,7 @@ registerHotkey('keep_outfit', 'Save or release the outfit of the man in the cros
 registerHotkey('show_info', 'Pause and show the body of the man in the crosshair (again to continue)', toggleInfo)
 registerHotkey('apply_all', 'Apply the current settings to all men nearby', applyToAll)
 -- The name is from the test version, so the key stays assigned.
-registerHotkey('rebuild_test', 'Apply the current settings to the man in the crosshair', applyToOne)
+registerHotkey('rebuild_test', 'New random choice for the man in the crosshair', applyToOne)
 registerForEvent('onShutdown', hideInfo)
 
 registerForEvent('onUpdate', function(delta)
@@ -2027,7 +2060,7 @@ local function drawCharacters(bridge)
 	ImGui.BulletText('Pause and show body, skin and look of the man in the crosshair')
 	ImGui.BulletText('Block or unblock his look')
 	ImGui.BulletText('Save or release his outfit')
-	ImGui.BulletText('Apply the settings to him')
+	ImGui.BulletText('Give him a new random choice')
 	ImGui.BulletText('Apply the settings to all men nearby')
 
 	heading('Troubleshooting')
